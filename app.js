@@ -47,9 +47,12 @@ const modelPresetCatalog = {
   'Qwen/Qwen2.5-Coder-32B-Instruct': { label: 'Qwen2.5-Coder-32B (HuggingFace)', note: 'Larger and stronger — HuggingFace Inference API, may require PRO tier.' }
 };
 
+// HuggingFace retired api-inference.huggingface.co; the unified router takes
+// the model id in the request body instead of the URL path, so both presets
+// point at the same endpoint.
 const hfPresets = {
-  'Qwen/Qwen2.5-Coder-7B-Instruct': 'https://api-inference.huggingface.co/models/Qwen/Qwen2.5-Coder-7B-Instruct/v1/chat/completions',
-  'Qwen/Qwen2.5-Coder-32B-Instruct': 'https://api-inference.huggingface.co/models/Qwen/Qwen2.5-Coder-32B-Instruct/v1/chat/completions'
+  'Qwen/Qwen2.5-Coder-7B-Instruct': 'https://router.huggingface.co/v1/chat/completions',
+  'Qwen/Qwen2.5-Coder-32B-Instruct': 'https://router.huggingface.co/v1/chat/completions'
 };
 
 const subjectThemes = {
@@ -148,7 +151,7 @@ const app = {
   state: loadState(),
   activeStudentId: null,
   activeLessonId: null,
-  activeTab: 'dashboard',
+  activeTab: 'today',
   editLessonMode: false,
   currentModelOutput: null,
   modelMode: localStorage.getItem(MODEL_MODE_KEY) || 'mock',
@@ -191,6 +194,8 @@ function defaultState() {
       }
     ],
     lessons: [],
+    schedule: [],
+    homework: [],
     teacher: { name: 'Teacher', role: 'Tutor' }
   });
 }
@@ -200,6 +205,26 @@ function normalizeState(state) {
   state.teacher = state.teacher || { name: 'Teacher', role: 'Tutor' };
   state.students = Array.isArray(state.students) ? state.students : [];
   state.lessons = Array.isArray(state.lessons) ? state.lessons : [];
+  state.schedule = Array.isArray(state.schedule) ? state.schedule.map(item => ({
+    id: item.id || uid('sched'),
+    studentId: item.studentId || null,
+    student: item.student || '',
+    subject: item.subject === 'Math' ? 'Math' : 'English',
+    level: item.level || '—',
+    start: /^\d{2}:\d{2}$/.test(item.start) ? item.start : '09:00',
+    len: Number.isFinite(Number(item.len)) ? Number(item.len) : 60,
+    days: Array.isArray(item.days) ? item.days.filter(d => Number.isInteger(d) && d >= 0 && d <= 6) : [],
+    from: item.from || '2000-01-01',
+    status: item.status && typeof item.status === 'object' ? item.status : {}
+  })) : [];
+  state.homework = Array.isArray(state.homework) ? state.homework.map(item => ({
+    id: item.id || uid('hw'),
+    studentId: item.studentId || null,
+    student: item.student || '',
+    task: item.task || '',
+    due: item.due || '',
+    done: Boolean(item.done)
+  })) : [];
 
   if (!state.students.length) {
     const id = uid('stu');
@@ -426,9 +451,14 @@ function updateMetrics() {
   const lessons = app.state.lessons;
   const scores = lessons.map(lesson => Number(lesson.sessionScore ?? lesson.score ?? 0)).filter(score => Number.isFinite(score));
   const avgScore = scores.length ? Math.round(scores.reduce((sum, value) => sum + value, 0) / scores.length) : 0;
-  $('metricStudents').textContent = String(app.state.students.length);
-  $('metricLessons').textContent = String(lessons.length);
-  $('metricAvgScore').textContent = `${avgScore}/10`;
+  const elStudents = $('metricStudents');
+  const elLessons = $('metricLessons');
+  const elAvg = $('metricAvgScore');
+  const elModel = $('metricModel');
+  if (elStudents) elStudents.textContent = String(app.state.students.length);
+  if (elLessons) elLessons.textContent = String(lessons.length);
+  if (elAvg) elAvg.textContent = `${avgScore}/10`;
+  if (!elModel) return;
   if (app.modelMode === 'real') {
     $('metricModel').textContent = 'Real';
   } else if (app.modelMode === 'test') {
@@ -612,7 +642,7 @@ function resolveModelEndpoint() {
   if (!base) return '';
   const normalized = base.replace('http://localhost:8000', 'http://127.0.0.1:8000').replace('https://localhost:8000', 'https://127.0.0.1:8000');
   if (normalized.includes('/chat/completions')) return normalized;
-  if (normalized.includes('api-inference.huggingface.co/models') && !normalized.endsWith('/chat/completions')) {
+  if (normalized.includes('router.huggingface.co') && !normalized.endsWith('/chat/completions')) {
     return normalized.replace(/\/$/, '') + '/v1/chat/completions';
   }
   return normalized.replace(/\/$/, '') + '/chat/completions';
@@ -721,7 +751,7 @@ async function requestLessonFromModel(input, student) {
     response_format: { type: 'json_object' }
   };
 
-  const isHuggingFace = endpoint.includes('api-inference.huggingface.co');
+  const isHuggingFace = endpoint.includes('router.huggingface.co');
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -1324,6 +1354,7 @@ function renderAnalytics() {
 
 function renderHealthSummary(lessons) {
   const box = $('healthSummary');
+  if (!box) return;
   if (!lessons.length) {
     box.innerHTML = '<div class="muted">No history yet. Save a lesson to see checklist health.</div>';
     return;
@@ -1354,14 +1385,16 @@ function renderSparkline(container, values) {
   }).join(' ');
   container.innerHTML = `
     <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" class="sparkline-svg">
-      <polyline points="${points}" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></polyline>
+      <polyline points="${points}" fill="none" stroke="#E8433D" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"></polyline>
     </svg>
   `;
 }
 
 function renderDashboard() {
+  const box = $('currentStudentSummary');
+  if (!box) return;
   const student = activeStudent();
-  $('currentStudentSummary').innerHTML = `
+  box.innerHTML = `
     <div class="detail-line"><strong>Name:</strong> ${escapeHtml(student.name || '—')}</div>
     <div class="detail-line"><strong>Subject:</strong> ${escapeHtml(student.subject || '—')}</div>
     <div class="detail-line"><strong>Notes:</strong> ${escapeHtml(student.notes || '—')}</div>
@@ -1531,6 +1564,18 @@ function fillDemoData() {
       modelMode: 'mock'
     }
   ];
+  const todayDow = new Date().getDay();
+  const otherDow = (todayDow + 2) % 7;
+  app.state.schedule = [
+    { id: uid('sched'), studentId: first.id, student: first.name, subject: 'English', level: 'A2', start: '09:00', len: 45, days: [todayDow, otherDow], from: '2000-01-01', status: {} },
+    { id: uid('sched'), studentId: secondId, student: 'Anna M.', subject: 'Math', level: 'Grade 7', start: '13:00', len: 60, days: [todayDow], from: '2000-01-01', status: {} }
+  ];
+  const soon = n => new Date(Date.now() + 86400000 * n).toISOString().slice(0, 10);
+  app.state.homework = [
+    { id: uid('hw'), studentId: first.id, student: first.name, task: 'Present Simple, worksheet 2', due: soon(-1), done: false },
+    { id: uid('hw'), studentId: secondId, student: 'Anna M.', task: 'Fractions, problems 5-10', due: soon(0), done: false },
+    { id: uid('hw'), studentId: first.id, student: first.name, task: 'Read one short story', due: soon(2), done: false }
+  ];
   saveState();
   syncStudentForm();
   renderStudentList();
@@ -1539,6 +1584,7 @@ function fillDemoData() {
   renderAnalytics();
   renderDashboard();
   updateMetrics();
+  renderToday();
 }
 
 function resetApp() {
@@ -1567,6 +1613,7 @@ function resetApp() {
   renderAnalytics();
   renderDashboard();
   updateMetrics();
+  renderToday();
   setValidationMessage('App reset complete.', 'ok');
 }
 
@@ -1597,6 +1644,7 @@ function bindEvents() {
   document.querySelectorAll('.tab').forEach(button => {
     button.addEventListener('click', () => setActiveTab(button.dataset.tab));
   });
+  bindTodayEvents();
 
   $('studentSearch').addEventListener('input', event => renderStudentList(event.target.value));
   $('btnAddStudent').addEventListener('click', addStudent);
@@ -1696,7 +1744,8 @@ function init() {
   renderAnalytics();
   renderDashboard();
   updateMetrics();
-  setActiveTab('dashboard');
+  renderToday();
+  setActiveTab('today');
   updateChatContextBar();
   updateModelUiFromState();
   toggleModelMode(app.modelMode);
@@ -1766,6 +1815,7 @@ function importAllData() {
         renderAnalytics();
         renderDashboard();
         updateMetrics();
+        renderToday();
         setValidationMessage('Import complete.', 'ok');
       } catch (err) {
         setValidationMessage('Import failed: invalid file.', 'error');
@@ -1850,7 +1900,7 @@ async function requestChatFromModel(messages) {
     ],
     temperature: 0.5
   };
-  const isHuggingFace = endpoint.includes('api-inference.huggingface.co');
+  const isHuggingFace = endpoint.includes('router.huggingface.co');
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -1939,6 +1989,373 @@ function clearChat() {
 function updateChatContextBar() {
   const el = $('chatStudentName');
   if (el) el.textContent = activeStudent()?.name || 'Student';
+}
+
+// ── Today / Schedule (day-rail view) ────────────────────────────────────────
+// Recurring weekly schedule, separate from app.state.lessons (which are saved
+// AI-generated lesson sessions). Reuses escapeHtml/saveState/uid/defaultChecklist
+// from the rest of the app; "sched"/"Today" prefixes avoid colliding with the
+// lesson-builder's own concepts of the same generic names.
+
+const SCHED_DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const SCHED_DOW1 = ['S','M','T','W','T','F','S'];
+const SCHED_MONTHS = ['January','February','March','April','May','June','July',
+                'August','September','October','November','December'];
+
+const schedKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const schedMins = t => (+t.slice(0,2))*60 + (+t.slice(3,5));
+const schedHhmm = m => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const schedDur  = m => m >= 60 ? (m%60 ? `${Math.floor(m/60)}h ${m%60}m` : `${Math.floor(m/60)}h`) : `${m}m`;
+
+const schedToday = new Date(); schedToday.setHours(0,0,0,0);
+let schedSelected = new Date(schedToday);
+let schedViewMonth = new Date(schedToday.getFullYear(), schedToday.getMonth(), 1);
+let schedEditing = null;
+let schedSubject = 'English';
+let schedDays = [];
+
+function scheduleOn(date){
+  const k = schedKey(date), dow = date.getDay();
+  return app.state.schedule
+    .filter(l => l.days.includes(dow) && k >= l.from)
+    .sort((a,b) => schedMins(a.start) - schedMins(b.start))
+    .map(l => ({...l, state: l.status[k] || 'planned'}));
+}
+const schedCountOn = date => scheduleOn(date).length;
+
+function computeTeachingStreak(){
+  let streak = 0;
+  const cursor = new Date(schedToday);
+  if (!scheduleOn(cursor).some(l => l.state === 'done')) cursor.setDate(cursor.getDate() - 1);
+  while (scheduleOn(cursor).some(l => l.state === 'done')) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function updateMascotLine(ls){
+  const el = $('mascotLine');
+  if (!el) return;
+  const streak = computeTeachingStreak();
+  const streakSuffix = streak >= 2 ? ` 🔥 ${streak} day streak` : '';
+  let line;
+  if (!ls.length) {
+    line = 'No lessons today — good day to plan ahead.';
+  } else {
+    const done = ls.filter(l => l.state === 'done').length;
+    if (done === 0) line = "Let's get today started!";
+    else if (done === ls.length) line = `All ${done} done for today, nice work!${streakSuffix}`;
+    else line = `${done} of ${ls.length} done — keep going!${streakSuffix}`;
+  }
+  el.textContent = line;
+}
+
+function renderTodayHero(){
+  const eyebrowEl = $('eyebrow');
+  if (!eyebrowEl) return;
+  const h = new Date().getHours();
+  const teacherName = app.state.teacher?.name || 'Teacher';
+  eyebrowEl.textContent = `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, ${teacherName}`;
+
+  const isToday = schedKey(schedSelected) === schedKey(schedToday);
+  $('dayTitle').textContent =
+    (isToday ? 'Today, ' : '') +
+    schedSelected.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+
+  const ls = scheduleOn(schedSelected).filter(l => l.state !== 'cancelled');
+  updateMascotLine(ls);
+  const stat = $('dayStat');
+  if(!ls.length){ stat.innerHTML = 'Nothing booked yet.'; return; }
+
+  const teaching = ls.reduce((s,l) => s + l.len, 0);
+  const first = schedMins(ls[0].start);
+  const last  = Math.max(...ls.map(l => schedMins(l.start) + l.len));
+  const free  = (last - first) - teaching;
+  stat.innerHTML =
+    `<b>${ls.length}</b> lesson${ls.length>1?'s':''} · ${schedHhmm(first)}–${schedHhmm(last)} · ` +
+    `<b>${schedDur(teaching)}</b> teaching` + (free > 0 ? ` · ${schedDur(free)} between` : '');
+}
+
+function renderTodayCal(){
+  const grid = $('calGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  $('calMonth').textContent =
+    `${SCHED_MONTHS[schedViewMonth.getMonth()]} ${schedViewMonth.getFullYear()}`;
+
+  SCHED_DOW1.forEach(d => {
+    const s = document.createElement('span');
+    s.className = 'dow'; s.textContent = d; grid.appendChild(s);
+  });
+
+  const y = schedViewMonth.getFullYear(), m = schedViewMonth.getMonth();
+  const lead = new Date(y,m,1).getDay();
+  const total = new Date(y,m+1,0).getDate();
+
+  for(let i=0;i<lead;i++){
+    const e = document.createElement('div'); e.className = 'day is-empty'; grid.appendChild(e);
+  }
+  for(let d=1;d<=total;d++){
+    const date = new Date(y,m,d); date.setHours(0,0,0,0);
+    const b = document.createElement('button');
+    b.className = 'day';
+    b.textContent = d;
+    b.setAttribute('aria-label', date.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}));
+    if(schedKey(date) === schedKey(schedToday))    b.classList.add('is-today');
+    if(schedKey(date) === schedKey(schedSelected)) b.classList.add('is-sel');
+    if(schedCountOn(date)){
+      const dot = document.createElement('span'); dot.className = 'dot'; b.appendChild(dot);
+    }
+    b.onclick = () => { schedSelected = date; renderToday(); };
+    grid.appendChild(b);
+  }
+}
+
+function renderTodayRail(){
+  const wrap = $('railWrap');
+  if (!wrap) return;
+  const ls = scheduleOn(schedSelected);
+  const active = ls.filter(l => l.state !== 'cancelled');
+
+  $('railTitle').textContent =
+    schedKey(schedSelected) === schedKey(schedToday) ? 'Today’s schedule' : SCHED_DOW[schedSelected.getDay()] + ' schedule';
+
+  const done = ls.filter(l => l.state === 'done').length;
+  $('fill').style.width = active.length ? `${done/active.length*100}%` : '0%';
+  $('progressLabel').textContent =
+    active.length ? `${done} of ${active.length} taught` : '—';
+
+  if(!ls.length){
+    $('railRange').textContent = '';
+    wrap.innerHTML = `<div class="empty"><b>No lessons on this day.</b>
+      Free from morning to night — add a lesson to fill it.</div>`;
+    return;
+  }
+
+  const first = Math.floor(Math.min(...ls.map(l => schedMins(l.start))) / 60) * 60;
+  const last  = Math.ceil(Math.max(...ls.map(l => schedMins(l.start) + l.len)) / 60) * 60;
+  $('railRange').textContent = `${schedHhmm(first)} – ${schedHhmm(last)}`;
+
+  const H = 72, span = (last - first) / 60;
+  const y = m => (m - first) / 60 * H;
+
+  const rail = document.createElement('div');
+  rail.className = 'rail';
+  rail.style.height = span * H + 'px';
+
+  for(let h = first; h <= last; h += 60){
+    const lbl = document.createElement('span');
+    lbl.className = 'rail-hour'; lbl.style.top = y(h) + 'px'; lbl.textContent = schedHhmm(h);
+    rail.appendChild(lbl);
+    const ln = document.createElement('div');
+    ln.className = 'rail-line'; ln.style.top = y(h) + 'px';
+    rail.appendChild(ln);
+  }
+
+  let cursor = first;
+  active.forEach(l => {
+    const s = schedMins(l.start);
+    if(s - cursor >= 30) rail.appendChild(schedGapBlock(cursor, s, y, H));
+    cursor = Math.max(cursor, s + l.len);
+  });
+
+  ls.forEach(l => {
+    const s = schedMins(l.start);
+    const el = document.createElement('div');
+    el.className = 'block lesson' + (l.state === 'done' ? ' is-done' : l.state === 'cancelled' ? ' is-off' : '');
+    if(l.len <= 45) el.classList.add('tight');
+    el.style.top = y(s) + 'px';
+    el.style.height = (l.len / 60 * H - 4) + 'px';
+
+    el.innerHTML = `
+      <div class="l-body">
+        <div class="l-name">${escapeHtml(l.student)}</div>
+        <div class="l-meta">${escapeHtml(l.subject)} · ${escapeHtml(l.level)} · ${l.len} min</div>
+      </div>
+      <span class="l-time">${l.start}–${schedHhmm(s + l.len)}</span>`;
+
+    const acts = document.createElement('div');
+    acts.className = 'l-actions';
+    if(l.state !== 'cancelled'){
+      const mark = document.createElement('button');
+      mark.className = 'chip' + (l.state === 'done' ? ' done' : '');
+      mark.textContent = l.state === 'done' ? 'Taught' : 'Mark taught';
+      mark.onclick = e => {
+        e.stopPropagation();
+        const src = app.state.schedule.find(x => x.id === l.id);
+        const k = schedKey(schedSelected);
+        if(src.status[k] === 'done') delete src.status[k]; else src.status[k] = 'done';
+        saveState(); renderToday();
+      };
+      acts.appendChild(mark);
+    }
+    el.appendChild(acts);
+    el.onclick = () => openScheduleSheet(l);
+    rail.appendChild(el);
+  });
+
+  wrap.innerHTML = '';
+  wrap.appendChild(rail);
+}
+
+function schedGapBlock(from, to, y, H){
+  const g = document.createElement('div');
+  g.className = 'block gap';
+  if(to - from <= 45) g.classList.add('tight');
+  g.style.top = y(from) + 'px';
+  g.style.height = ((to - from) / 60 * H - 4) + 'px';
+  g.innerHTML = `<span class="gap-label">${schedDur(to - from)} free · ${schedHhmm(from)}</span>`;
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = 'Book';
+  b.onclick = e => { e.stopPropagation(); openScheduleSheet(null, schedHhmm(from), Math.min(to - from, 90)); };
+  g.appendChild(b);
+  return g;
+}
+
+function renderTodayHw(){
+  const list = $('hwList');
+  if (!list) return;
+  const open = app.state.homework.filter(h => !h.done).length;
+  $('hwCount').textContent = open ? `${open} open` : 'all clear';
+  list.innerHTML = '';
+
+  if(!app.state.homework.length){
+    list.innerHTML = `<div class="empty" style="padding:22px 0"><b>Nothing to check.</b>
+      Homework you assign shows up here.</div>`;
+    return;
+  }
+
+  [...app.state.homework]
+    .sort((a,b) => a.done - b.done || a.due.localeCompare(b.due))
+    .forEach(h => {
+      const row = document.createElement('div');
+      row.className = 'hw-item' + (h.done ? ' is-done' : '');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.className = 'box'; cb.checked = h.done;
+      cb.id = 'hw-' + h.id;
+      cb.onchange = () => { h.done = cb.checked; saveState(); renderTodayHw(); };
+
+      const late = !h.done && h.due < schedKey(schedToday);
+      const dueToday = !h.done && h.due === schedKey(schedToday);
+      const body = document.createElement('div');
+      body.className = 'hw-body';
+      body.innerHTML = `
+        <label class="hw-task" for="hw-${h.id}">${escapeHtml(h.task)}${
+          late ? '<span class="tag">overdue</span>' : dueToday ? '<span class="tag">due today</span>' : ''
+        }</label>
+        <div class="hw-who">${escapeHtml(h.student)}</div>`;
+
+      row.appendChild(cb); row.appendChild(body); list.appendChild(row);
+    });
+}
+
+function schedBuildDayPicker(){
+  const box = $('fDays');
+  if (!box) return;
+  box.innerHTML = '';
+  SCHED_DOW1.forEach((d,i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = d;
+    b.setAttribute('aria-label', SCHED_DOW[i]);
+    b.setAttribute('aria-pressed', schedDays.includes(i));
+    b.onclick = () => {
+      schedDays = schedDays.includes(i) ? schedDays.filter(x => x !== i) : [...schedDays, i];
+      b.setAttribute('aria-pressed', schedDays.includes(i));
+      $('fErr').hidden = true;
+    };
+    box.appendChild(b);
+  });
+}
+
+function schedPaintSubject(){
+  document.querySelectorAll('#fSubject button')
+    .forEach(b => b.setAttribute('aria-pressed', b.dataset.v === schedSubject));
+}
+
+function openScheduleSheet(lesson = null, presetStart = null, presetLen = null){
+  schedEditing = lesson;
+  $('sheetTitle').textContent = lesson ? 'Edit lesson' : 'Add lesson';
+  $('saveBtn').textContent = lesson ? 'Save changes' : 'Save lesson';
+  $('fStudent').value = lesson ? lesson.student : '';
+  $('fLevel').value   = lesson ? lesson.level : '';
+  $('fStart').value   = lesson ? lesson.start : (presetStart || '09:00');
+  $('fLen').value     = lesson ? lesson.len : (presetLen || 60);
+  schedSubject = lesson ? lesson.subject : 'English';
+  schedDays    = lesson ? [...lesson.days] : [schedSelected.getDay()];
+  schedPaintSubject(); schedBuildDayPicker();
+  $('fErr').hidden = true;
+  $('overlay').hidden = false;
+  $('fStudent').focus();
+}
+const closeScheduleSheet = () => { $('overlay').hidden = true; schedEditing = null; };
+
+function renderToday(){
+  renderTodayHero();
+  renderTodayCal();
+  renderTodayRail();
+  renderTodayHw();
+}
+
+function bindTodayEvents(){
+  const todayBtn = $('todayBtn');
+  if (todayBtn) todayBtn.onclick = () => {
+    schedSelected = new Date(schedToday);
+    schedViewMonth = new Date(schedToday.getFullYear(), schedToday.getMonth(), 1);
+    renderToday();
+  };
+  const addBtn = $('addBtn');
+  if (addBtn) addBtn.onclick = () => openScheduleSheet();
+  const prevM = $('prevM');
+  if (prevM) prevM.onclick = () => { schedViewMonth.setMonth(schedViewMonth.getMonth()-1); renderTodayCal(); };
+  const nextM = $('nextM');
+  if (nextM) nextM.onclick = () => { schedViewMonth.setMonth(schedViewMonth.getMonth()+1); renderTodayCal(); };
+  document.querySelectorAll('#fSubject button').forEach(b => {
+    b.onclick = () => { schedSubject = b.dataset.v; schedPaintSubject(); };
+  });
+  const cancelBtn = $('cancelBtn');
+  if (cancelBtn) cancelBtn.onclick = closeScheduleSheet;
+  const overlay = $('overlay');
+  if (overlay) overlay.onclick = e => { if(e.target === overlay) closeScheduleSheet(); };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && overlay && !overlay.hidden) closeScheduleSheet();
+  });
+  const saveBtn = $('saveBtn');
+  if (saveBtn) saveBtn.onclick = () => {
+    const studentName = $('fStudent').value.trim();
+    if(!studentName){ $('fStudent').focus(); return; }
+    if(!schedDays.length){ $('fErr').hidden = false; return; }
+
+    let student = app.state.students.find(s => s.name.trim().toLowerCase() === studentName.toLowerCase());
+    if (!student) {
+      student = {
+        id: uid('stu'),
+        name: studentName,
+        subject: schedSubject,
+        notes: '',
+        checklistTemplate: defaultChecklist,
+        createdAt: new Date().toISOString()
+      };
+      app.state.students.push(student);
+    }
+
+    const payload = {
+      studentId: student.id,
+      student: studentName,
+      subject: schedSubject,
+      level: $('fLevel').value.trim() || '—',
+      start: $('fStart').value,
+      len: +$('fLen').value,
+      days: [...schedDays].sort()
+    };
+
+    if(schedEditing){
+      Object.assign(app.state.schedule.find(l => l.id === schedEditing.id), payload);
+    } else {
+      app.state.schedule.push({ id: uid('sched'), ...payload, from: schedKey(schedSelected), status:{} });
+    }
+    saveState(); closeScheduleSheet(); renderToday(); renderStudentList(); updateMetrics();
+  };
 }
 
 window.addEventListener('DOMContentLoaded', init);

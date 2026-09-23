@@ -1,90 +1,456 @@
-<!DOCTYPE html>
-<html lang="sk">
+<!doctype html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TeacherSupport Studio — MVP App</title>
-  <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TeacherSupport — Your day</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#151217;
+  --ink-soft:#5B5560;
+  --ink-faint:#8A8390;
+  --paper:#FFFFFF;
+  --accent:#E8433D;
+  --accent-lift:#D6332D;
+  --accent-2:#D6E84A;
+  --lavender:#D6E84A;
+  --done:#3CC77E;
+  --flag:#E8433D;
+  --line:#151217;
+  --hour:72px;            /* one hour on the rail */
+  --radius:18px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  font-family:'Nunito',system-ui,sans-serif;
+  font-weight:600;
+  color:var(--ink);
+  background:#FFE8AE;
+  background-image:radial-gradient(circle, rgba(21,18,23,.08) 1.5px, transparent 1.5px);
+  background-size:16px 16px;
+  min-height:100vh;
+  padding:22px clamp(14px,3vw,34px) 60px;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------- top bar ---------- */
+.shell{max-width:1180px;margin:0 auto}
+
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:16px;flex-wrap:wrap;margin-bottom:18px;
+}
+.mark{
+  font-family:'Baloo 2',sans-serif;font-weight:800;
+  font-size:20px;letter-spacing:0;color:#fff;
+  -webkit-text-stroke:4px var(--ink);paint-order:stroke fill;
+  text-shadow:2px 2px 0 var(--accent);
+}
+.mark span{color:var(--accent-2);-webkit-text-stroke:4px var(--ink)}
+.topbar-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+/* ---------- tab bar ---------- */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.tabs .tab{
+  border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:800;
+  background:#fff;color:var(--ink);border:3px solid var(--ink);
+  box-shadow:3px 3px 0 var(--ink);
+  transition:transform .12s,box-shadow .12s,background-color .12s;
+}
+.tabs .tab:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.tabs .tab.active{background:var(--accent-2);color:var(--ink)}
+.panel{display:none}
+.panel.active{display:block}
+
+/* ---------- hero ---------- */
+.hero{margin-bottom:14px}
+.eyebrow{
+  font-family:'Nunito',sans-serif;font-size:12px;font-weight:800;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-soft);margin-bottom:8px;
+}
+h1{
+  font-family:'Baloo 2',sans-serif;font-weight:800;
+  font-size:clamp(30px,5.2vw,48px);line-height:1.02;
+  letter-spacing:0;color:var(--ink);
+}
+.daystat{
+  margin-top:10px;color:var(--ink-soft);font-size:15px;font-weight:700;
+}
+.daystat b{font-weight:900;color:var(--ink)}
+.stats-row{
+  display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 26px;
+  font-size:12.5px;font-weight:800;color:var(--ink);
+}
+.stats-row span{
+  background:#fff;border:2.5px solid var(--ink);border-radius:999px;
+  padding:6px 12px;box-shadow:2px 2px 0 var(--ink);
+}
+.stats-row b{color:var(--accent-lift);font-weight:900}
+
+/* ---------- mascot ---------- */
+.mascot-row{display:flex;align-items:flex-end;gap:14px;margin-bottom:6px}
+.mascot-row.small{margin:0 auto 14px}
+.mascot{width:76px;height:82px;flex-shrink:0;filter:drop-shadow(3px 3px 0 var(--ink))}
+.bubble-wrap{position:relative}
+.bubble{
+  background:#fff;border:3px solid var(--ink);border-radius:16px;
+  padding:11px 15px;font-weight:800;font-size:14px;color:var(--ink);
+  box-shadow:3px 3px 0 var(--ink);
+  animation:pop .35s cubic-bezier(.34,1.56,.64,1);
+}
+.bubble:after{
+  content:'';position:absolute;left:-8px;bottom:14px;
+  width:14px;height:14px;background:#fff;
+  border-left:3px solid var(--ink);border-bottom:3px solid var(--ink);
+  transform:rotate(45deg);
+}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* ---------- layout ---------- */
+.grid{
+  display:grid;grid-template-columns:322px minmax(0,1fr);
+  gap:18px;align-items:start;
+}
+.col{display:flex;flex-direction:column;gap:18px}
+
+.card{
+  background:var(--paper);border-radius:var(--radius);border:3px solid var(--ink);
+  padding:20px;box-shadow:5px 5px 0 var(--ink);
+}
+.card-head{
+  display:flex;align-items:baseline;justify-content:space-between;
+  gap:10px;margin-bottom:16px;
+}
+h2{
+  font-family:'Baloo 2',sans-serif;font-weight:700;
+  font-size:16px;letter-spacing:0;
+}
+.count{
+  font-size:12px;font-weight:800;color:var(--ink-faint);
+}
+
+/* ---------- buttons ---------- */
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+.btn{
+  border-radius:999px;padding:9px 18px;font-size:14px;font-weight:800;
+  border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);
+  transition:transform .12s,box-shadow .12s;
+}
+.btn:active{transform:translate(3px,3px);box-shadow:none}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-lift)}
+.btn-ghost{background:#fff;color:var(--ink)}
+.btn-ghost:hover{background:var(--accent-2)}
+.btn-quiet{
+  background:#fff;color:var(--ink);
+  border:3px solid var(--ink);border-radius:999px;box-shadow:2px 2px 0 var(--ink);
+  padding:9px 18px;font-size:14px;font-weight:800;
+  transition:transform .12s,box-shadow .12s;
+}
+.btn-quiet:hover{background:var(--accent-2)}
+.btn-quiet:active{transform:translate(2px,2px);box-shadow:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* ---------- calendar ---------- */
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-month{font-family:'Baloo 2',sans-serif;font-weight:700;font-size:15px}
+.nav{
+  width:32px;height:32px;border-radius:8px;display:grid;place-items:center;
+  color:var(--ink);border:2px solid var(--ink);background:#fff;
+  transition:background-color .16s;
+}
+.nav:hover{background:var(--accent-2)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.dow{
+  font-size:10px;font-weight:800;text-align:center;
+  color:var(--ink-faint);padding-bottom:6px;letter-spacing:.04em;
+}
+.day{
+  aspect-ratio:1;border-radius:9px;position:relative;
+  display:grid;place-items:center;font-size:13px;font-weight:800;
+  color:var(--ink);transition:background-color .16s;
+}
+.day:hover:not(.is-empty){background:var(--accent-2)}
+.day.is-empty{pointer-events:none}
+.day.is-sel{background:var(--accent);color:#fff}
+.day.is-today:not(.is-sel){box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent-lift)}
+.dot{
+  position:absolute;bottom:6px;width:5px;height:5px;border-radius:50%;
+  background:var(--accent);
+}
+.day.is-sel .dot{background:rgba(255,255,255,.85)}
+
+/* ---------- day rail (the signature) ---------- */
+.progress-row{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.track{
+  flex:1;height:10px;border-radius:999px;background:#fff;border:2px solid var(--ink);overflow:hidden;
+}
+.fill{height:100%;background:var(--accent);border-radius:999px;transition:width .3s ease-out}
+.progress-label{
+  font-size:12px;font-weight:800;color:var(--ink-soft);white-space:nowrap;
+}
+
+.rail{position:relative;padding-left:56px}
+.rail-hour{
+  position:absolute;left:0;width:44px;text-align:right;
+  font-size:11px;font-weight:800;color:var(--ink-faint);
+  transform:translateY(-6px);
+}
+.rail-line{
+  position:absolute;left:56px;right:0;height:2px;background:var(--line);opacity:.15;
+}
+.block{
+  position:absolute;left:56px;right:0;border-radius:10px;
+  padding:9px 13px;overflow:hidden;border:2.5px solid var(--ink);
+  display:flex;align-items:center;gap:10px;
+  transition:transform .15s,box-shadow .15s;
+}
+
+.lesson{background:#FFF7E0;box-shadow:3px 3px 0 var(--ink)}
+.lesson:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--ink)}
+.lesson.is-done{background:#E3FBEE;box-shadow:3px 3px 0 var(--done)}
+.lesson.is-off{background:#F1F0EC;box-shadow:3px 3px 0 var(--ink-faint);border-color:var(--ink-faint)}
+.lesson.is-off .l-name{text-decoration:line-through;color:var(--ink-faint)}
+
+.l-body{flex:1;min-width:0}
+.l-name{
+  font-family:'Baloo 2',sans-serif;font-weight:700;
+  font-size:14px;letter-spacing:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.l-meta{font-size:12.5px;color:var(--ink-soft);margin-top:1px;font-weight:700}
+.l-time{
+  font-size:11px;font-weight:800;color:var(--ink-faint);
+  flex-shrink:0;
+}
+.l-actions{display:flex;gap:4px;flex-shrink:0}
+.chip{
+  border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;
+  background:var(--accent-2);color:var(--ink);border:2px solid var(--ink);
+  box-shadow:2px 2px 0 var(--ink);transition:transform .12s,box-shadow .12s;
+}
+.chip:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+.chip:active{transform:translate(2px,2px);box-shadow:none}
+.chip.done{background:var(--done);color:#fff}
+
+.gap{
+  border:2.5px dashed var(--ink);background:rgba(214,232,74,.25);
+  justify-content:space-between;
+}
+.gap-label{
+  font-size:11.5px;font-weight:800;color:var(--ink-soft);
+}
+.gap .chip{background:#fff}
+.block.tight{padding:5px 13px}
+.block.tight .l-meta{display:none}
+
+.empty{
+  text-align:center;padding:44px 20px;color:var(--ink-soft);font-size:14px;font-weight:700;
+}
+.empty b{display:block;font-family:'Baloo 2',sans-serif;
+  font-size:16px;color:var(--ink);margin-bottom:5px}
+
+/* ---------- homework ---------- */
+.hw-item{
+  display:flex;gap:11px;align-items:flex-start;
+  padding:11px 0;border-top:2px dashed var(--line);opacity:1;
+}
+.hw-item{border-top-color:rgba(21,18,23,.15)}
+.hw-item:first-child{border-top:0;padding-top:0}
+.box{
+  width:22px;height:22px;flex-shrink:0;margin-top:1px;border-radius:6px;
+  border:2.5px solid var(--ink);appearance:none;position:relative;background:#fff;
+  cursor:pointer;transition:background-color .16s;
+}
+.box:checked{background:var(--done);border-color:var(--ink)}
+.box:checked::after{
+  content:'';position:absolute;left:6.5px;top:2px;width:5px;height:11px;
+  border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg);
+}
+.hw-body{flex:1;min-width:0}
+.hw-task{font-size:13.5px;line-height:1.35;font-weight:700}
+.hw-who{font-size:12px;color:var(--ink-soft);margin-top:2px;font-weight:800}
+.hw-item.is-done .hw-task{text-decoration:line-through;color:var(--ink-faint)}
+.tag{
+  font-size:10px;font-weight:800;letter-spacing:.05em;
+  text-transform:uppercase;padding:2px 7px;border-radius:5px;border:1.5px solid var(--ink);
+  background:var(--accent-2);color:var(--ink);margin-left:6px;
+}
+
+/* ---------- modal ---------- */
+.overlay{
+  position:fixed;inset:0;background:rgba(21,18,23,.55);
+  display:grid;place-items:center;padding:16px;z-index:50;
+  opacity:1;transition:opacity .18s;
+}
+.overlay[hidden]{display:none}
+.sheet{
+  background:#fff;border-radius:20px;border:3px solid var(--ink);box-shadow:7px 7px 0 var(--ink);
+  padding:26px;width:100%;max-width:440px;
+  max-height:90vh;overflow-y:auto;
+}
+.sheet h2{font-size:20px;margin-bottom:20px;font-family:'Baloo 2',sans-serif}
+.field{margin-bottom:16px}
+label{display:block;font-size:12.5px;font-weight:800;color:var(--ink-soft);margin-bottom:7px}
+input[type=text],input[type=time],select{
+  width:100%;padding:11px 13px;border:2.5px solid var(--ink);border-radius:12px;
+  font:inherit;font-size:14px;font-weight:700;color:var(--ink);background:#fff;
+  transition:box-shadow .16s;
+}
+input:focus,select:focus{outline:none;box-shadow:3px 3px 0 var(--accent-2)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:flex;gap:7px;flex-wrap:wrap}
+.seg button{
+  flex:1;min-width:74px;padding:10px;border:2.5px solid var(--ink);border-radius:12px;
+  font-size:13.5px;font-weight:800;color:var(--ink);background:#fff;transition:all .16s;
+}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--ink);color:#fff;box-shadow:2px 2px 0 var(--ink)}
+.dows{display:flex;gap:6px}
+.dows button{
+  width:38px;height:38px;border:2.5px solid var(--ink);border-radius:12px;
+  font-size:13px;font-weight:800;color:var(--ink);background:#fff;transition:all .16s;
+}
+.dows button[aria-pressed=true]{background:var(--accent-2);border-color:var(--ink);color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
+.sheet-actions{display:flex;gap:10px;margin-top:24px}
+.sheet-actions>*{flex:1}
+.err{color:var(--flag);font-size:12.5px;font-weight:800;margin-top:7px}
+.err[hidden]{display:none}
+
+/* ---------- responsive ---------- */
+@media(max-width:880px){
+  .grid{grid-template-columns:1fr}
+  .rail{padding-left:44px}
+  .rail-hour{width:34px}
+  .rail-line,.block{left:44px}
+}
+@media(max-width:520px){
+  .l-meta{font-size:12px}
+  .l-time{display:none}
+  .topbar-actions{width:100%}
+  .topbar-actions>*{flex:1}
+}
+@media(prefers-reduced-motion:reduce){
+  *{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
+</style>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <header class="hero">
-      <div class="hero-copy">
-        <div class="eyebrow">TeacherSupport Studio</div>
-        <h1>Standalone MVP web app</h1>
-        <p>Standalone web app for lesson preparation: student profiles, lesson builder, checklists, history, analytics, and real LLM model integration.</p>
-        <div class="hero-tags">
-          <span>Standalone project</span>
-          <span>Tabbed UI</span>
-          <span>Local demo</span>
-          <span>Real model ready</span>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mascot-cat" viewBox="0 0 110 118">
+    <path d="M18 30 L34 6 L46 32 Z" fill="#15141a" stroke="#151217" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M92 30 L76 6 L64 32 Z" fill="#15141a" stroke="#151217" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M25 22 L34 12 L40 26 Z" fill="#F2A9C4"/>
+    <path d="M85 22 L76 12 L70 26 Z" fill="#F2A9C4"/>
+    <ellipse cx="55" cy="52" rx="38" ry="32" fill="#15141a" stroke="#151217" stroke-width="4"/>
+    <path d="M55 48 C40 48 34 62 38 78 C41 90 69 90 72 78 C76 62 70 48 55 48 Z" fill="#ffffff" stroke="#151217" stroke-width="4"/>
+    <ellipse cx="41" cy="52" rx="9" ry="11" fill="#D6E84A" stroke="#151217" stroke-width="3.5"/>
+    <ellipse cx="69" cy="52" rx="9" ry="11" fill="#D6E84A" stroke="#151217" stroke-width="3.5"/>
+    <circle cx="42" cy="54" r="3.6" fill="#151217"/>
+    <circle cx="70" cy="54" r="3.6" fill="#151217"/>
+    <path d="M55 62 L50 68 L60 68 Z" fill="#151217"/>
+    <path d="M55 70 Q47 78 40 72" stroke="#151217" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M55 70 Q63 78 70 72" stroke="#151217" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <line x1="8" y1="58" x2="30" y2="60" stroke="#151217" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="8" y1="66" x2="30" y2="65" stroke="#151217" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="102" y1="58" x2="80" y2="60" stroke="#151217" stroke-width="2.5" stroke-linecap="round"/>
+    <line x1="102" y1="66" x2="80" y2="65" stroke="#151217" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M45 86 L55 96 L65 86 Z" fill="#ffffff" stroke="#151217" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M50 90 L55 97 L60 90 L55 100 Z" fill="#E8433D" stroke="#151217" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M52 100 L58 100 L62 116 L55 118 L48 116 Z" fill="#E8433D" stroke="#151217" stroke-width="3.5" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<div class="shell">
+
+  <div class="topbar">
+    <div class="mark">Teacher<span>Support</span></div>
+    <div class="topbar-actions">
+      <button class="btn-quiet" id="btnQuickLesson">Generate lesson</button>
+      <button class="btn-quiet" id="btnDemoData">Demo data</button>
+      <button class="btn-quiet" id="btnExport">Export</button>
+      <button class="btn-quiet" id="btnImport">Import</button>
+      <button class="btn-quiet" id="btnReset">Reset</button>
+      <button class="btn btn-ghost" id="todayBtn">Today</button>
+      <button class="btn btn-primary" id="addBtn">Add lesson</button>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="Application sections">
+    <button class="tab active" data-tab="today">Today</button>
+    <button class="tab" data-tab="students">Student profiles</button>
+    <button class="tab" data-tab="lesson">Lesson builder</button>
+    <button class="tab" data-tab="history">History</button>
+    <button class="tab" data-tab="analytics">Analytics</button>
+    <button class="tab" data-tab="model">Model setup</button>
+    <button class="tab" data-tab="chat">AI Chat</button>
+  </nav>
+
+  <main>
+
+    <section class="panel active" id="today">
+      <div class="mascot-row">
+        <svg class="mascot"><use href="#mascot-cat"/></svg>
+        <div class="bubble-wrap">
+          <div class="bubble" id="mascotLine">Ready when you are!</div>
         </div>
       </div>
-      <div class="hero-metrics">
-        <div class="metric-card">
-          <div class="metric-value" id="metricStudents">0</div>
-          <div class="metric-label">Students</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-value" id="metricLessons">0</div>
-          <div class="metric-label">Lessons</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-value" id="metricAvgScore">0/10</div>
-          <div class="metric-label">Avg score</div>
-        </div>
-        <div class="metric-card">
-          <div class="metric-value" id="metricModel">Mock</div>
-          <div class="metric-label">Model mode</div>
-        </div>
+      <div class="hero">
+        <p class="eyebrow" id="eyebrow">Good afternoon</p>
+        <h1 id="dayTitle"></h1>
+        <p class="daystat" id="dayStat"></p>
       </div>
-    </header>
+      <div class="stats-row">
+        <span><b id="metricStudents">0</b> students</span>
+        <span><b id="metricLessons">0</b> lessons saved</span>
+        <span>avg score <b id="metricAvgScore">0/10</b></span>
+        <span>model: <b id="metricModel">Mock</b></span>
+      </div>
 
-    <nav class="tabs" aria-label="Application sections">
-      <button class="tab active" data-tab="dashboard">Dashboard</button>
-      <button class="tab" data-tab="students">Student profiles</button>
-      <button class="tab" data-tab="lesson">Lesson builder</button>
-      <button class="tab" data-tab="history">History</button>
-      <button class="tab" data-tab="analytics">Analytics</button>
-      <button class="tab" data-tab="model">Model setup</button>
-      <button class="tab" data-tab="chat">AI Chat</button>
-    </nav>
+      <div class="grid">
 
-    <main>
-      <section class="panel active" id="dashboard">
-        <div class="panel-grid">
-          <article class="card card-wide">
-            <h2>Quick start</h2>
-            <ol class="step-list">
-              <li>Add or select a student.</li>
-              <li>Generate a lesson plan or start from template.</li>
-              <li>Fill in pre/post checklists and save the session.</li>
-              <li>Check student history and score trends.</li>
-            </ol>
-            <div class="actions">
-              <button class="primary" id="btnQuickLesson">Generate lesson</button>
-              <button class="secondary" id="btnDemoData">Load demo data</button>
-              <button class="secondary" id="btnReset">Reset app</button>
-              <button class="secondary" id="btnExport">Export data</button>
-              <button class="secondary" id="btnImport">Import data</button>
+        <div class="col">
+          <section class="card">
+            <div class="cal-head">
+              <button class="nav" id="prevM" aria-label="Previous month">‹</button>
+              <span class="cal-month" id="calMonth"></span>
+              <button class="nav" id="nextM" aria-label="Next month">›</button>
             </div>
-          </article>
-          <article class="card">
-            <h2>Current student</h2>
-            <div id="currentStudentSummary" class="student-summary"></div>
-          </article>
+            <div class="cal-grid" id="calGrid"></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <h2>Needs checking</h2>
+              <span class="count" id="hwCount"></span>
+            </div>
+            <div id="hwList"></div>
+          </section>
         </div>
-        <div class="panel-grid mt">
-          <article class="card">
-            <h2>Lesson score trend</h2>
-            <div id="dashboardSparkline" class="sparkline-box"></div>
-          </article>
-          <article class="card">
-            <h2>Checklist health</h2>
-            <div id="healthSummary" class="mini-list"></div>
-          </article>
-        </div>
-      </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 id="railTitle">Schedule</h2>
+            <span class="count" id="railRange"></span>
+          </div>
+          <div class="progress-row">
+            <div class="track"><div class="fill" id="fill" style="width:0%"></div></div>
+            <span class="progress-label" id="progressLabel"></span>
+          </div>
+          <div id="railWrap"></div>
+        </section>
+
+      </div>
+    </section>
+
+    <div class="legacy">
 
       <section class="panel" id="students">
         <div class="panel-grid two-col">
@@ -323,9 +689,63 @@
           </article>
         </div>
       </section>
-    </main>
-  </div>
 
-  <script src="app.js"></script>
+    </div>
+  </main>
+</div>
+
+<!-- add / edit schedule slot -->
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle">Add lesson</h2>
+
+    <div class="field">
+      <label for="fStudent">Student</label>
+      <input type="text" id="fStudent" placeholder="e.g. Anna Kováčová" maxlength="40">
+    </div>
+
+    <div class="field">
+      <label>Subject</label>
+      <div class="seg" id="fSubject">
+        <button type="button" data-v="English">English</button>
+        <button type="button" data-v="Math">Math</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="fLevel">Level</label>
+      <input type="text" id="fLevel" placeholder="e.g. B1, or Grade 7" maxlength="24">
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="fStart">Starts</label>
+        <input type="time" id="fStart" step="900" value="09:00">
+      </div>
+      <div class="field">
+        <label for="fLen">Length</label>
+        <select id="fLen">
+          <option value="30">30 min</option>
+          <option value="45">45 min</option>
+          <option value="60" selected>60 min</option>
+          <option value="90">90 min</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Repeats on</label>
+      <div class="dows" id="fDays"></div>
+      <p class="err" id="fErr" hidden>Pick at least one day.</p>
+    </div>
+
+    <div class="sheet-actions">
+      <button class="btn-quiet" id="cancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="saveBtn">Save lesson</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
 </body>
 </html>
