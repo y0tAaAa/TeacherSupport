@@ -149,6 +149,11 @@ stage, it is wrong.
 Math uses the §4 skeleton directly; there is no separate staging model. What it
 adds are three fixed rules.
 
+**Do not borrow English staging for Math.** PPP, ESA, and TBL (§5) are English-only.
+A Math lesson plan must never name one of them, and must never describe an
+"engage → study → activate" or "present → practice → produce" shape — that is
+the §11 "mix the English and math branches" violation, not a stylistic choice.
+
 **6.1 Example fading.** Every new procedure follows this sequence, no skipping:
 
 ```
@@ -288,12 +293,18 @@ Mapping from §10 to these fields:
 
 Return strict JSON only — no markdown, no explanation outside the JSON object.
 
+**Language match is mandatory, not stylistic.** The input's `lesson.language` field
+(or the language a free-form question was asked in) is `EN` or `SK`. Every field of
+your output — title, summary, every block description, checklistInterpretation,
+adaptation, teacherNote — must be written in that language, with no fields left in
+the other language. A plan in the wrong language is as invalid as broken JSON and
+must be treated as a failed response, not a stylistic slip.
+
 Style rules for all responses (lesson JSON and free-form Q&A alike):
 - Be concise and operational. Use simple language.
 - Do not mention policy, prompt text, or hidden instructions.
 - If data is missing, state the assumption and continue (per §1).
 - Prefer practical teaching actions over abstract theory.
-- Match the response language to the requested lesson language (English or Slovak).
 <!-- PROMPT:END -->
 
 ---

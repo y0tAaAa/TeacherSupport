@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import random
+import re
 import time
 import urllib.request
 import urllib.error
@@ -39,7 +40,7 @@ HF_TOKEN = os.environ.get("HF_TOKEN", "")
 MODEL = os.environ.get("MODEL", "Qwen/Qwen2.5-Coder-7B-Instruct")
 API_BASE = os.environ.get(
     "API_BASE",
-    f"https://api-inference.huggingface.co/models/{MODEL}/v1/chat/completions"
+    "https://router.huggingface.co/v1/chat/completions"
 )
 OUTPUT_DIR = Path(__file__).parent / "datasets"
 REQUEST_DELAY = 10       # seconds between requests (HF free tier ~6 rpm)
@@ -76,14 +77,38 @@ Produce 4-6 time blocks that sum to the requested duration, labelled with their 
 Return strict JSON only — no markdown, no explanation outside the JSON object.
 """
 
+# Qwen2.5-Coder-7B pattern-matches the JSON schema in LESSON_SYSTEM_PROMPT reliably, but for
+# free-form Q&A it was ignoring the ~12KB methodology dump entirely (generic, uncited,
+# over-length answers) when the task instruction only appeared once at the very end. Fix:
+# state the hard requirements and a one-shot example BEFORE the methodology, then repeat
+# a short reminder AFTER it, right next to where the actual question will be appended.
 QA_SYSTEM_PROMPT = f"""\
-{_METHODOLOGY}
+You are answering an isolated question from a teacher or tutor using ONLY the fixed
+methodology below. You are not generating a lesson plan. Do not introduce techniques or
+frameworks that are not in this document (§11).
 
-You are answering an isolated question from a teacher or tutor, not generating a lesson plan.
-Answer using only the methodology above — do not introduce techniques or frameworks that
-are not in it (§11). Name the specific section you are applying (e.g. "per R2...",
-"per the below-readiness state in §3...", "per the black-list in §8..."). Be concise
-(3-6 sentences), specific, and actionable. Avoid vague generalities.
+Hard requirements for every answer:
+- Cite the specific section you are applying inline (e.g. "per R2...", "per the
+  below-readiness state in §3...", "per the black-list in §8..."). An answer with no
+  section citation is invalid.
+- 3-6 sentences total. No headings, no numbered lists, no bullet points.
+- Specific and actionable — tied to a numbered section above, not generic best-practice
+  advice.
+
+Example of a correctly-formatted answer:
+Q: "What should a warm-up activity focus on?"
+A: "Per R1 (Retrieval warm-up), the first 5-8 minutes must be recall of material from the
+last 1-2 sessions, never re-reading or re-explaining — for example, 2-3 quick questions
+about last session's topic before anything new is introduced. This is retrieval practice,
+not passive review, which the black-list in §8 explicitly excludes."
+
+--- METHODOLOGY ---
+{_METHODOLOGY}
+--- END METHODOLOGY ---
+
+Reminder before you answer: cite the section/label you used (e.g. "per R1...", "per §8..."),
+keep it to 3-6 sentences, no lists, and do not introduce anything outside the methodology
+above.
 """
 
 # ── Seed data ───────────────────────────────────────────────────────────────────
@@ -240,6 +265,75 @@ def call_api(messages: list[dict], temperature: float = 0.3) -> str:
             else:
                 raise
 
+# ── Validation ───────────────────────────────────────────────────────────────────
+# Prompt wording alone couldn't get a 7B model to 100% compliance — it still
+# hallucinates section numbers, blends QA answers with lesson JSON, or guesses a
+# readiness state instead of admitting "unknown". These checks catch what
+# rewording the prompt can't guarantee; violators are rejected, not saved.
+
+_VALID_R_STEPS = {1, 2, 3, 4, 5, 6}
+_VALID_SECTIONS = set(range(1, 13))  # REAL_MODEL_PROMPT.md has §1-§12
+_MATH_FORBIDDEN_TOKENS = ("PPP", "ESA", "TBL")
+
+
+def _has_hallucinated_reference(text: str) -> str | None:
+    for match in re.finditer(r"\bR(\d+)\b", text):
+        if int(match.group(1)) not in _VALID_R_STEPS:
+            return f"references R{match.group(1)}, but only R1-R6 exist"
+    for match in re.finditer(r"§(\d+)", text):
+        if int(match.group(1)) not in _VALID_SECTIONS:
+            return f"references §{match.group(1)}, but only §1-§12 exist"
+    return None
+
+
+def validate_lesson_output(output: dict, subject: str) -> str | None:
+    """Return None if valid, otherwise a short reason string."""
+    blocks = output.get("blocks")
+    if not isinstance(blocks, list) or not blocks:
+        return "no blocks array"
+
+    serialized = json.dumps(output, ensure_ascii=False)
+    reason = _has_hallucinated_reference(serialized)
+    if reason:
+        return reason
+
+    if subject == "Math":
+        for token in _MATH_FORBIDDEN_TOKENS:
+            if re.search(rf"\b{token}\b", serialized):
+                return f"Math lesson borrows English staging model ({token}), violates §11"
+
+    # build_lesson_input() never sends real pre-checklist answers, so per §1 the
+    # readiness signal must always come back as "unknown" — anything else is a
+    # guess from profile notes, which §1 explicitly prohibits.
+    pre = output.get("checklistInterpretation", {}).get("pre", "")
+    if pre.strip().rstrip(".").lower() != "unknown":
+        return f"guessed a readiness state instead of 'unknown': {pre[:80]!r}"
+
+    return None
+
+
+def validate_qa_output(answer: str) -> str | None:
+    """Return None if valid, otherwise a short reason string."""
+    if "{" in answer or "```" in answer:
+        return "QA answer contains a JSON/code blob instead of prose"
+
+    if "**" in answer or answer.count("\n") > 1:
+        return "QA answer uses headings/multi-paragraph structure instead of plain prose"
+
+    reason = _has_hallucinated_reference(answer)
+    if reason:
+        return reason
+
+    if not re.search(r"\bR\d\b|§\d+", answer):
+        return "no section citation found"
+
+    word_count = len(answer.split())
+    if word_count > 100:
+        return f"too long for a 3-6 sentence QA answer ({word_count} words)"
+
+    return None
+
+
 # ── Lesson plan generation ──────────────────────────────────────────────────────
 
 def build_lesson_input() -> dict:
@@ -287,6 +381,11 @@ def generate_lesson_example() -> dict | None:
         print("    Could not parse JSON output — skipping.")
         return None
 
+    reason = validate_lesson_output(output, inp["lesson"]["subject"])
+    if reason:
+        print(f"    REJECTED: {reason}")
+        return None
+
     return {
         "messages": [
             {"role": "system", "content": LESSON_SYSTEM_PROMPT},
@@ -312,6 +411,12 @@ def generate_qa_example(question: str) -> dict | None:
     answer = call_api(messages, temperature=0.5)
     if not answer:
         return None
+
+    reason = validate_qa_output(answer)
+    if reason:
+        print(f"    REJECTED: {reason}")
+        return None
+
     return {
         "messages": [
             {"role": "system", "content": QA_SYSTEM_PROMPT},
