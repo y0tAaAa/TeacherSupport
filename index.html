@@ -1,452 +1,376 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TeacherSupport — Your day</title>
+<title>TeacherSupport</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#151217;
-  --ink-soft:#5B5560;
-  --ink-faint:#8A8390;
-  --paper:#FFFFFF;
-  --accent:#E8433D;
-  --accent-lift:#D6332D;
-  --accent-2:#D6E84A;
-  --lavender:#D6E84A;
-  --done:#3CC77E;
-  --flag:#E8433D;
-  --line:#151217;
-  --hour:72px;            /* one hour on the rail */
-  --radius:18px;
+  --bg:#F4F5F7;--card:#FFFFFF;--ink:#0E1526;--muted:#586074;--line:#E6E8EE;--line2:#D5DAE3;
+  --brand:#0A3D91;--brand-d:#072B66;--tint:#E7EEFA;--ring:#7FA8FF;
+  --warn-bg:#FFF1DD;--warn:#8A4B00;--ok-bg:#E3F4EA;--ok:#17643C;--bad:#B00020;
+  --sh:0 1px 2px rgba(14,21,38,.08);--sh2:0 1px 2px rgba(14,21,38,.08),0 4px 16px rgba(14,21,38,.06);
+  --p-b0:#120E2B;--p-b1:#16113A;--p-b2:#1C1648;--p-b3:#241B57;--p-b4:#2D2166;--p-b5:#382873;--p-b6:#45307D;--p-b7:#523885;
+  --p-star:#F3EEFF;--p-starOp:.9;--p-moon:#F6E7B8;--p-far:#2A2152;--p-near:#1A1538;--p-glow:#FFC266;--p-wall:#0F0C22;--p-frame:#251E45;
+  --p-deskTop:#5A3E52;--p-desk:#3A283A;--p-pot:#B4613F;--p-leaf:#4FA36B;--p-book1:#3F6FD8;--p-book2:#E8A54B;--p-mug:#E9E2F5;--p-steam:#E9E2F5;--p-cat:#07060D;--p-rim:#4C4386;
 }
-
-*{box-sizing:border-box;margin:0;padding:0}
-
-body{
-  font-family:'Nunito',system-ui,sans-serif;
-  font-weight:600;
-  color:var(--ink);
-  background:#FFE8AE;
-  background-image:radial-gradient(circle, rgba(21,18,23,.08) 1.5px, transparent 1.5px);
-  background-size:16px 16px;
-  min-height:100vh;
-  padding:22px clamp(14px,3vw,34px) 60px;
-  -webkit-font-smoothing:antialiased;
-}
-
-/* ---------- top bar ---------- */
-.shell{max-width:1180px;margin:0 auto}
-
-.topbar{
-  display:flex;align-items:center;justify-content:space-between;
-  gap:16px;flex-wrap:wrap;margin-bottom:18px;
-}
-.mark{
-  font-family:'Baloo 2',sans-serif;font-weight:800;
-  font-size:20px;letter-spacing:0;color:#fff;
-  -webkit-text-stroke:4px var(--ink);paint-order:stroke fill;
-  text-shadow:2px 2px 0 var(--accent);
-}
-.mark span{color:var(--accent-2);-webkit-text-stroke:4px var(--ink)}
-.topbar-actions{display:flex;gap:10px;flex-wrap:wrap}
-
-/* ---------- tab bar ---------- */
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
-.tabs .tab{
-  border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:800;
-  background:#fff;color:var(--ink);border:3px solid var(--ink);
-  box-shadow:3px 3px 0 var(--ink);
-  transition:transform .12s,box-shadow .12s,background-color .12s;
-}
-.tabs .tab:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
-.tabs .tab.active{background:var(--accent-2);color:var(--ink)}
+.scene-dusk{--p-b0:#2B2A5E;--p-b1:#4A3470;--p-b2:#74407A;--p-b3:#A84F78;--p-b4:#D86A6E;--p-b5:#F08E64;--p-b6:#F7AF63;--p-b7:#FBCB7A;--p-starOp:0;--p-moon:#FFE9AE;--p-far:#6B3F6E;--p-near:#3E2650;--p-glow:#FFD27A;--p-wall:#1E1530;--p-frame:#3A2A4F;--p-rim:#5B3A6E}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Onest',system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body.no-scroll{overflow:hidden}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--brand)}
+:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+svg.px{shape-rendering:crispEdges}
+.shell{max-width:1200px;margin:0 auto;padding:20px 24px 48px;display:flex;flex-direction:column;gap:28px}
 .panel{display:none}
 .panel.active{display:block}
 
-/* ---------- hero ---------- */
-.hero{margin-bottom:14px}
-.eyebrow{
-  font-family:'Nunito',sans-serif;font-size:12px;font-weight:800;
-  letter-spacing:.1em;text-transform:uppercase;
-  color:var(--ink-soft);margin-bottom:8px;
-}
-h1{
-  font-family:'Baloo 2',sans-serif;font-weight:800;
-  font-size:clamp(30px,5.2vw,48px);line-height:1.02;
-  letter-spacing:0;color:var(--ink);
-}
-.daystat{
-  margin-top:10px;color:var(--ink-soft);font-size:15px;font-weight:700;
-}
-.daystat b{font-weight:900;color:var(--ink)}
-.stats-row{
-  display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 26px;
-  font-size:12.5px;font-weight:800;color:var(--ink);
-}
-.stats-row span{
-  background:#fff;border:2.5px solid var(--ink);border-radius:999px;
-  padding:6px 12px;box-shadow:2px 2px 0 var(--ink);
-}
-.stats-row b{color:var(--accent-lift);font-weight:900}
+/* header */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.logo{display:flex;align-items:flex-end;gap:10px}
+.logo .cat-col{display:flex;flex-direction:column;align-items:center}
+.logo .ped{width:12px;height:14px;background:var(--brand)}
+.logo b{font-weight:700;font-size:18px;letter-spacing:-.01em}
+.nav{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.tab{border:0;background:none;padding:10px 14px;border-radius:10px;color:var(--muted);font-weight:500}
+.tab:hover{color:var(--ink)}
+.tab.active{background:#fff;color:var(--ink);font-weight:600;box-shadow:var(--sh)}
+.more{position:relative}
+.more summary{list-style:none;padding:10px 14px;border-radius:10px;color:var(--muted);font-weight:500;cursor:pointer}
+.more summary::-webkit-details-marker{display:none}
+.more:has(.tab.active) summary{background:#fff;color:var(--ink);font-weight:600;box-shadow:var(--sh)}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:190px;background:#fff;border-radius:14px;box-shadow:var(--sh2);padding:6px;display:flex;flex-direction:column;gap:2px}
+.menu button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:10px;min-height:40px}
+.menu button:hover{background:var(--bg)}
+.menu .tab{width:100%;text-align:left}
+.profile{position:relative}
+.avatar{list-style:none;width:44px;height:44px;border-radius:50%;background:var(--tint);color:var(--brand);display:grid;place-items:center;font-weight:700;cursor:pointer}
+.avatar::-webkit-details-marker{display:none}
+.profile .menu{min-width:210px}
+.menu .danger{color:var(--bad)}
 
-/* ---------- mascot ---------- */
-.mascot-row{display:flex;align-items:flex-end;gap:14px;margin-bottom:6px}
-.mascot-row.small{margin:0 auto 14px}
-.mascot{width:76px;height:82px;flex-shrink:0;filter:drop-shadow(3px 3px 0 var(--ink))}
-.bubble-wrap{position:relative}
-.bubble{
-  background:#fff;border:3px solid var(--ink);border-radius:16px;
-  padding:11px 15px;font-weight:800;font-size:14px;color:var(--ink);
-  box-shadow:3px 3px 0 var(--ink);
-  animation:pop .35s cubic-bezier(.34,1.56,.64,1);
-}
-.bubble:after{
-  content:'';position:absolute;left:-8px;bottom:14px;
-  width:14px;height:14px;background:#fff;
-  border-left:3px solid var(--ink);border-bottom:3px solid var(--ink);
-  transform:rotate(45deg);
-}
-@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+/* greeting */
+.greet{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px}
+.greet h1{font-size:36px;line-height:1.15;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.greet .sub{color:var(--muted);font-size:16px;margin-top:6px}
+.greet-text{flex:999 1 420px}
+.hint-wrap{display:flex;align-items:flex-end;gap:12px;flex:1 1 320px;justify-content:flex-end}
+.hint{max-width:280px;background:#fff;border-radius:14px 14px 4px 14px;padding:12px 14px;font-size:14px;box-shadow:var(--sh2)}
+.cat-col{display:flex;flex-direction:column;align-items:center}
+.ped-lg{width:30px;height:40px;background:var(--brand)}
 
-/* ---------- layout ---------- */
-.grid{
-  display:grid;grid-template-columns:322px minmax(0,1fr);
-  gap:18px;align-items:start;
-}
-.col{display:flex;flex-direction:column;gap:18px}
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.tile{position:relative;overflow:hidden;min-height:168px;padding:20px;border:0;border-radius:18px;background:#fff;color:var(--ink);box-shadow:var(--sh);display:flex;flex-direction:column;justify-content:space-between;gap:16px;text-align:left}
+.tile:hover{box-shadow:var(--sh2)}
+.tile .t1{font-size:19px;font-weight:700;display:block}
+.tile .t2{font-size:14px;color:var(--muted);display:block;margin-top:4px}
+.tile-primary{background:var(--brand);color:#fff}
+.tile-primary .t2{color:#D6E2F7}
+.tile-primary:hover{background:var(--brand-d)}
+.tile .soon{position:absolute;top:16px;right:16px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--bg);color:var(--muted)}
+.tile-focus{background:#120E2B;color:#F3EEFF;justify-content:flex-end}
+.tile-focus svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.tile-focus .cap{position:relative;margin:10px;padding:10px 12px;background:rgba(18,14,43,.88);border-radius:10px;display:block;width:calc(100% - 20px)}
+.tile-focus .cap .row1{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 8px}
+.tile-focus .t2{color:#C9C1EA}
+.pix{font-family:'Pixelify Sans',monospace}
 
-.card{
-  background:var(--paper);border-radius:var(--radius);border:3px solid var(--ink);
-  padding:20px;box-shadow:5px 5px 0 var(--ink);
-}
-.card-head{
-  display:flex;align-items:baseline;justify-content:space-between;
-  gap:10px;margin-bottom:16px;
-}
-h2{
-  font-family:'Baloo 2',sans-serif;font-weight:700;
-  font-size:16px;letter-spacing:0;
-}
-.count{
-  font-size:12px;font-weight:800;color:var(--ink-faint);
-}
+/* cards */
+.two{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.card{background:var(--card);border-radius:18px;padding:20px;box-shadow:var(--sh)}
+.two .main{flex:999 1 560px;min-width:0}
+.two .side{flex:1 1 340px;min-width:0}
+.card h2{font-size:18px;font-weight:700}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.card-head .acts{display:flex;gap:8px;align-items:center}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.row .time{font-weight:700;font-variant-numeric:tabular-nums}
+.row .who{display:flex;flex-direction:column;min-width:0}
+.row .who b{font-weight:600}
+.row .who span{color:var(--muted);font-size:14px}
+.row.done .who b{color:var(--muted);text-decoration:line-through}
+.row-actions{display:flex;gap:8px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line2);background:#fff;color:var(--ink);font-weight:600}
+.btn:hover{border-color:var(--brand)}
+.btn-p{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-p:hover{background:var(--brand-d);border-color:var(--brand-d)}
+.btn-s{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.btn-done{min-height:36px;padding:0 12px;font-size:13px;border-radius:999px;border:1px solid var(--line2);background:#fff;color:var(--muted);font-weight:600}
+.btn-done.on{background:var(--ok-bg);border-color:var(--ok-bg);color:var(--ok)}
+.link{border:0;background:none;color:var(--brand);font-weight:600;padding:6px 4px;min-height:36px}
+.mod{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.mod .who{display:flex;flex-direction:column;min-width:0;flex:1 1 170px}
+.mod .who b{font-weight:600}
+.mod .who span{color:var(--muted);font-size:14px}
+.badge{padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--warn-bg);color:var(--warn);white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.note{color:var(--muted);font-size:13px;margin-top:8px}
+.empty{padding:18px 0;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+.empty b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
 
-/* ---------- buttons ---------- */
-button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
-.btn{
-  border-radius:999px;padding:9px 18px;font-size:14px;font-weight:800;
-  border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);
-  transition:transform .12s,box-shadow .12s;
-}
-.btn:active{transform:translate(3px,3px);box-shadow:none}
-.btn-primary{background:var(--accent);color:#fff}
-.btn-primary:hover{background:var(--accent-lift)}
-.btn-ghost{background:#fff;color:var(--ink)}
-.btn-ghost:hover{background:var(--accent-2)}
-.btn-quiet{
-  background:#fff;color:var(--ink);
-  border:3px solid var(--ink);border-radius:999px;box-shadow:2px 2px 0 var(--ink);
-  padding:9px 18px;font-size:14px;font-weight:800;
-  transition:transform .12s,box-shadow .12s;
-}
-.btn-quiet:hover{background:var(--accent-2)}
-.btn-quiet:active{transform:translate(2px,2px);box-shadow:none}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
-
-/* ---------- calendar ---------- */
+/* schedule (calendar, day rail, homework) */
+.schedule{margin-top:16px;display:grid;grid-template-columns:322px minmax(0,1fr);gap:16px;align-items:start}
+.schedule[hidden]{display:none}
+.schedule .col{display:flex;flex-direction:column;gap:16px}
+.schedule .head{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px}
+.schedule .head h2{font-size:22px}
+.schedule .head p{color:var(--muted)}
 .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-.cal-month{font-family:'Baloo 2',sans-serif;font-weight:700;font-size:15px}
-.nav{
-  width:32px;height:32px;border-radius:8px;display:grid;place-items:center;
-  color:var(--ink);border:2px solid var(--ink);background:#fff;
-  transition:background-color .16s;
-}
-.nav:hover{background:var(--accent-2)}
+.cal-month{font-weight:700}
+.nav-b{width:36px;height:36px;border-radius:10px;border:1px solid var(--line2);background:#fff;display:grid;place-items:center}
+.nav-b:hover{border-color:var(--brand);color:var(--brand)}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.dow{
-  font-size:10px;font-weight:800;text-align:center;
-  color:var(--ink-faint);padding-bottom:6px;letter-spacing:.04em;
-}
-.day{
-  aspect-ratio:1;border-radius:9px;position:relative;
-  display:grid;place-items:center;font-size:13px;font-weight:800;
-  color:var(--ink);transition:background-color .16s;
-}
-.day:hover:not(.is-empty){background:var(--accent-2)}
+.dow{font-size:11px;font-weight:600;text-align:center;color:var(--muted);padding-bottom:6px}
+.day{aspect-ratio:1;border:0;border-radius:10px;background:none;position:relative;display:grid;place-items:center;font-size:14px;font-weight:500}
+.day:hover:not(.is-empty){background:var(--tint)}
 .day.is-empty{pointer-events:none}
-.day.is-sel{background:var(--accent);color:#fff}
-.day.is-today:not(.is-sel){box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent-lift)}
-.dot{
-  position:absolute;bottom:6px;width:5px;height:5px;border-radius:50%;
-  background:var(--accent);
-}
-.day.is-sel .dot{background:rgba(255,255,255,.85)}
-
-/* ---------- day rail (the signature) ---------- */
-.progress-row{display:flex;align-items:center;gap:12px;margin-bottom:20px}
-.track{
-  flex:1;height:10px;border-radius:999px;background:#fff;border:2px solid var(--ink);overflow:hidden;
-}
-.fill{height:100%;background:var(--accent);border-radius:999px;transition:width .3s ease-out}
-.progress-label{
-  font-size:12px;font-weight:800;color:var(--ink-soft);white-space:nowrap;
-}
-
+.day.is-sel{background:var(--brand);color:#fff}
+.day.is-today:not(.is-sel){box-shadow:inset 0 0 0 2px var(--brand);color:var(--brand);font-weight:700}
+.dot{position:absolute;bottom:6px;width:5px;height:5px;border-radius:50%;background:var(--brand)}
+.day.is-sel .dot{background:#fff}
+.progress-row{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.track{flex:1;height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.fill{height:100%;background:var(--brand);border-radius:999px;transition:width .3s ease-out}
+.progress-label{font-size:13px;color:var(--muted);white-space:nowrap}
 .rail{position:relative;padding-left:56px}
-.rail-hour{
-  position:absolute;left:0;width:44px;text-align:right;
-  font-size:11px;font-weight:800;color:var(--ink-faint);
-  transform:translateY(-6px);
-}
-.rail-line{
-  position:absolute;left:56px;right:0;height:2px;background:var(--line);opacity:.15;
-}
-.block{
-  position:absolute;left:56px;right:0;border-radius:10px;
-  padding:9px 13px;overflow:hidden;border:2.5px solid var(--ink);
-  display:flex;align-items:center;gap:10px;
-  transition:transform .15s,box-shadow .15s;
-}
-
-.lesson{background:#FFF7E0;box-shadow:3px 3px 0 var(--ink)}
-.lesson:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--ink)}
-.lesson.is-done{background:#E3FBEE;box-shadow:3px 3px 0 var(--done)}
-.lesson.is-off{background:#F1F0EC;box-shadow:3px 3px 0 var(--ink-faint);border-color:var(--ink-faint)}
-.lesson.is-off .l-name{text-decoration:line-through;color:var(--ink-faint)}
-
+.rail-hour{position:absolute;left:0;width:44px;text-align:right;font-size:12px;color:var(--muted);transform:translateY(-8px);font-variant-numeric:tabular-nums}
+.rail-line{position:absolute;left:56px;right:0;height:1px;background:var(--line)}
+.block{position:absolute;left:56px;right:0;border-radius:12px;padding:8px 14px;overflow:hidden;display:flex;align-items:center;gap:10px}
+.lesson{background:var(--tint);box-shadow:inset 3px 0 0 var(--brand)}
+.lesson:hover{box-shadow:inset 3px 0 0 var(--brand),var(--sh2)}
+.lesson.is-done{background:var(--ok-bg);box-shadow:inset 3px 0 0 var(--ok)}
+.lesson.is-off{background:#F1F2F5;box-shadow:inset 3px 0 0 var(--line2)}
+.lesson.is-off .l-name{text-decoration:line-through;color:var(--muted)}
 .l-body{flex:1;min-width:0}
-.l-name{
-  font-family:'Baloo 2',sans-serif;font-weight:700;
-  font-size:14px;letter-spacing:0;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-}
-.l-meta{font-size:12.5px;color:var(--ink-soft);margin-top:1px;font-weight:700}
-.l-time{
-  font-size:11px;font-weight:800;color:var(--ink-faint);
-  flex-shrink:0;
-}
+.l-name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l-meta{font-size:13px;color:var(--muted)}
+.l-time{font-size:12px;color:var(--muted);flex-shrink:0;font-variant-numeric:tabular-nums}
 .l-actions{display:flex;gap:4px;flex-shrink:0}
-.chip{
-  border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;
-  background:var(--accent-2);color:var(--ink);border:2px solid var(--ink);
-  box-shadow:2px 2px 0 var(--ink);transition:transform .12s,box-shadow .12s;
-}
-.chip:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
-.chip:active{transform:translate(2px,2px);box-shadow:none}
-.chip.done{background:var(--done);color:#fff}
-
-.gap{
-  border:2.5px dashed var(--ink);background:rgba(214,232,74,.25);
-  justify-content:space-between;
-}
-.gap-label{
-  font-size:11.5px;font-weight:800;color:var(--ink-soft);
-}
-.gap .chip{background:#fff}
-.block.tight{padding:5px 13px}
+.chip{border:0;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600;background:#fff;color:var(--brand);box-shadow:inset 0 0 0 1px var(--line2)}
+.chip:hover{box-shadow:inset 0 0 0 1px var(--brand)}
+.chip.done{background:var(--ok-bg);color:var(--ok);box-shadow:none}
+.gap{border:1.5px dashed var(--line2);background:transparent;justify-content:space-between}
+.gap-label{font-size:12.5px;color:var(--muted)}
+.block.tight{padding:4px 14px}
 .block.tight .l-meta{display:none}
-
-.empty{
-  text-align:center;padding:44px 20px;color:var(--ink-soft);font-size:14px;font-weight:700;
-}
-.empty b{display:block;font-family:'Baloo 2',sans-serif;
-  font-size:16px;color:var(--ink);margin-bottom:5px}
-
-/* ---------- homework ---------- */
-.hw-item{
-  display:flex;gap:11px;align-items:flex-start;
-  padding:11px 0;border-top:2px dashed var(--line);opacity:1;
-}
-.hw-item{border-top-color:rgba(21,18,23,.15)}
+.hw-item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
 .hw-item:first-child{border-top:0;padding-top:0}
-.box{
-  width:22px;height:22px;flex-shrink:0;margin-top:1px;border-radius:6px;
-  border:2.5px solid var(--ink);appearance:none;position:relative;background:#fff;
-  cursor:pointer;transition:background-color .16s;
-}
-.box:checked{background:var(--done);border-color:var(--ink)}
-.box:checked::after{
-  content:'';position:absolute;left:6.5px;top:2px;width:5px;height:11px;
-  border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg);
-}
+.box{width:22px;height:22px;flex-shrink:0;margin-top:1px;border-radius:6px;border:2px solid var(--line2);appearance:none;position:relative;background:#fff;cursor:pointer}
+.box:checked{background:var(--brand);border-color:var(--brand)}
+.box:checked::after{content:'';position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .hw-body{flex:1;min-width:0}
-.hw-task{font-size:13.5px;line-height:1.35;font-weight:700}
-.hw-who{font-size:12px;color:var(--ink-soft);margin-top:2px;font-weight:800}
-.hw-item.is-done .hw-task{text-decoration:line-through;color:var(--ink-faint)}
-.tag{
-  font-size:10px;font-weight:800;letter-spacing:.05em;
-  text-transform:uppercase;padding:2px 7px;border-radius:5px;border:1.5px solid var(--ink);
-  background:var(--accent-2);color:var(--ink);margin-left:6px;
-}
+.hw-task{font-size:14px;line-height:1.35;font-weight:500}
+.hw-who{font-size:13px;color:var(--muted);margin-top:2px}
+.hw-item.is-done .hw-task{text-decoration:line-through;color:var(--muted)}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn);margin-left:6px}
 
-/* ---------- modal ---------- */
-.overlay{
-  position:fixed;inset:0;background:rgba(21,18,23,.55);
-  display:grid;place-items:center;padding:16px;z-index:50;
-  opacity:1;transition:opacity .18s;
-}
+/* add-lesson sheet */
+.overlay{position:fixed;inset:0;background:rgba(14,21,38,.5);display:grid;place-items:center;padding:16px;z-index:60}
 .overlay[hidden]{display:none}
-.sheet{
-  background:#fff;border-radius:20px;border:3px solid var(--ink);box-shadow:7px 7px 0 var(--ink);
-  padding:26px;width:100%;max-width:440px;
-  max-height:90vh;overflow-y:auto;
-}
-.sheet h2{font-size:20px;margin-bottom:20px;font-family:'Baloo 2',sans-serif}
+.sheet{background:#fff;border-radius:18px;padding:24px;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;box-shadow:var(--sh2)}
+.sheet h2{font-size:20px;margin-bottom:18px}
 .field{margin-bottom:16px}
-label{display:block;font-size:12.5px;font-weight:800;color:var(--ink-soft);margin-bottom:7px}
-input[type=text],input[type=time],select{
-  width:100%;padding:11px 13px;border:2.5px solid var(--ink);border-radius:12px;
-  font:inherit;font-size:14px;font-weight:700;color:var(--ink);background:#fff;
-  transition:box-shadow .16s;
-}
-input:focus,select:focus{outline:none;box-shadow:3px 3px 0 var(--accent-2)}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.seg{display:flex;gap:7px;flex-wrap:wrap}
-.seg button{
-  flex:1;min-width:74px;padding:10px;border:2.5px solid var(--ink);border-radius:12px;
-  font-size:13.5px;font-weight:800;color:var(--ink);background:#fff;transition:all .16s;
-}
-.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--ink);color:#fff;box-shadow:2px 2px 0 var(--ink)}
+.sheet label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
+.sheet input[type=text],.sheet input[type=time],.sheet select{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+.sheet .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1;min-width:84px;min-height:44px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
 .dows{display:flex;gap:6px}
-.dows button{
-  width:38px;height:38px;border:2.5px solid var(--ink);border-radius:12px;
-  font-size:13px;font-weight:800;color:var(--ink);background:#fff;transition:all .16s;
-}
-.dows button[aria-pressed=true]{background:var(--accent-2);border-color:var(--ink);color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
-.sheet-actions{display:flex;gap:10px;margin-top:24px}
+.dows button{width:40px;height:44px;border:1px solid var(--line2);border-radius:10px;background:#fff;font-weight:600;color:var(--muted)}
+.dows button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.sheet-actions{display:flex;gap:10px;margin-top:22px}
 .sheet-actions>*{flex:1}
-.err{color:var(--flag);font-size:12.5px;font-weight:800;margin-top:7px}
+.err{color:var(--bad);font-size:13px;margin-top:6px}
 .err[hidden]{display:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:90;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;box-shadow:var(--sh2);max-width:min(92vw,520px);font-size:14px}
+.toast[hidden]{display:none}
 
-/* ---------- responsive ---------- */
-@media(max-width:880px){
-  .grid{grid-template-columns:1fr}
-  .rail{padding-left:44px}
-  .rail-hour{width:34px}
-  .rail-line,.block{left:44px}
-}
-@media(max-width:520px){
-  .l-meta{font-size:12px}
-  .l-time{display:none}
-  .topbar-actions{width:100%}
-  .topbar-actions>*{flex:1}
-}
-@media(prefers-reduced-motion:reduce){
-  *{transition-duration:.01ms!important;animation-duration:.01ms!important}
-}
+/* focus session (Chill Pulse style lives only here) */
+.focus{position:fixed;inset:0;z-index:100;background:#120E2B;color:#F3EEFF;overflow:auto}
+.focus[hidden]{display:none}
+.focus .scene{position:absolute;inset:0;width:100%;height:100%}
+.focus-inner{position:relative;min-height:100%;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.pbox{background:rgba(18,14,43,.88);box-shadow:4px 0 0 0 #4B4380,-4px 0 0 0 #4B4380,0 4px 0 0 #4B4380,0 -4px 0 0 #4B4380}
+.focus-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.focus .exit{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;color:#F3EEFF;font-weight:600}
+.focus .counter{font-family:'Pixelify Sans',monospace;font-size:18px;padding:8px 14px}
+.focus-mid{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:24px}
+.focus-card{flex:0 1 380px;padding:22px 24px;display:flex;flex-direction:column;gap:14px}
+.focus-card .small{color:#C9C1EA;font-size:14px}
+.focus .time{font-family:'Pixelify Sans',monospace;font-size:96px;line-height:.9;color:#FFC266;font-variant-numeric:tabular-nums}
+.segs{display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px}
+.segs i{height:12px;background:#3A3266}
+.segs i.on{background:#FFC266}
+.focus .btns{display:flex;flex-wrap:wrap;gap:10px}
+.focus .amber{min-height:48px;padding:0 22px;border:0;background:#FFC266;color:#1A1238;font-weight:700}
+.focus .ghost{min-height:48px;padding:0 18px;border:0;background:transparent;color:#F3EEFF;box-shadow:inset 0 0 0 2px #6E64B0;font-weight:600}
+.focus .cl-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.focus .cl-head b{font-size:18px}
+.focus .cl-head .pix{font-size:18px;color:#FFC266}
+.focus .task{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.focus .task input{width:22px;height:22px;accent-color:#FFC266;margin:0;flex:none}
+.focus .task b{display:block;font-weight:600}
+.focus .task em{display:block;font-style:normal;font-size:13px;color:#B3AAD9}
+.focus .task.done b{color:#9D94C9}
+.focus-player{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;background:rgba(18,14,43,.9)}
+.focus-player .left{display:flex;align-items:center;gap:14px;flex:1 1 320px}
+.focus .play{width:48px;height:48px;flex:none;border:0;background:#F3EEFF;color:#1A1238;display:grid;place-items:center}
+.focus .trk{display:flex;flex-direction:column;min-width:0}
+.focus .trk b{font-weight:600}
+.focus .trk span{font-size:13px;color:#B3AAD9}
+.focus .vol{display:flex;align-items:center;gap:10px;margin-left:auto;font-size:13px;color:#B3AAD9}
+.focus .vol input{width:110px;accent-color:#FFC266}
+.focus .scenes{display:flex;flex-wrap:wrap;gap:8px}
+.focus .scenes button{min-height:44px;padding:0 14px;border:0;font-weight:600;background:transparent;color:#F3EEFF;box-shadow:inset 0 0 0 2px #6E64B0}
+.focus .scenes button[aria-pressed=true]{background:#F3EEFF;color:#1A1238;box-shadow:none}
+.focus .scenes button:disabled{color:#8F86BD;box-shadow:inset 0 0 0 2px #3A3266;cursor:not-allowed}
+.focus a,.focus button:focus-visible,.focus input:focus-visible{outline-color:#FFC266}
+
+@media(max-width:880px){.schedule{grid-template-columns:1fr}.rail{padding-left:44px}.rail-hour{width:34px}.rail-line,.block{left:44px}.focus .time{font-size:72px}}
+@media(max-width:720px){.topbar .nav{order:3;flex:1 1 100%}.more .menu{left:0;right:auto}}
+@media(max-width:560px){.row{grid-template-columns:52px minmax(0,1fr)}.row-actions{grid-column:1/-1}.greet h1{font-size:30px}.l-time{display:none}}
 </style>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="mascot-cat" viewBox="0 0 110 118">
-    <path d="M18 30 L34 6 L46 32 Z" fill="#15141a" stroke="#151217" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M92 30 L76 6 L64 32 Z" fill="#15141a" stroke="#151217" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M25 22 L34 12 L40 26 Z" fill="#F2A9C4"/>
-    <path d="M85 22 L76 12 L70 26 Z" fill="#F2A9C4"/>
-    <ellipse cx="55" cy="52" rx="38" ry="32" fill="#15141a" stroke="#151217" stroke-width="4"/>
-    <path d="M55 48 C40 48 34 62 38 78 C41 90 69 90 72 78 C76 62 70 48 55 48 Z" fill="#ffffff" stroke="#151217" stroke-width="4"/>
-    <ellipse cx="41" cy="52" rx="9" ry="11" fill="#D6E84A" stroke="#151217" stroke-width="3.5"/>
-    <ellipse cx="69" cy="52" rx="9" ry="11" fill="#D6E84A" stroke="#151217" stroke-width="3.5"/>
-    <circle cx="42" cy="54" r="3.6" fill="#151217"/>
-    <circle cx="70" cy="54" r="3.6" fill="#151217"/>
-    <path d="M55 62 L50 68 L60 68 Z" fill="#151217"/>
-    <path d="M55 70 Q47 78 40 72" stroke="#151217" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-    <path d="M55 70 Q63 78 70 72" stroke="#151217" stroke-width="3.5" fill="none" stroke-linecap="round"/>
-    <line x1="8" y1="58" x2="30" y2="60" stroke="#151217" stroke-width="2.5" stroke-linecap="round"/>
-    <line x1="8" y1="66" x2="30" y2="65" stroke="#151217" stroke-width="2.5" stroke-linecap="round"/>
-    <line x1="102" y1="58" x2="80" y2="60" stroke="#151217" stroke-width="2.5" stroke-linecap="round"/>
-    <line x1="102" y1="66" x2="80" y2="65" stroke="#151217" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M45 86 L55 96 L65 86 Z" fill="#ffffff" stroke="#151217" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M50 90 L55 97 L60 90 L55 100 Z" fill="#E8433D" stroke="#151217" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M52 100 L58 100 L62 116 L55 118 L48 116 Z" fill="#E8433D" stroke="#151217" stroke-width="3.5" stroke-linejoin="round"/>
-  </symbol>
+  <symbol id="cat" viewBox="0 0 100 124"><path d="M70 114 C96 110 98 78 84 66" fill="none" stroke="#0E0E12" stroke-width="8" stroke-linecap="round"/><ellipse cx="44" cy="90" rx="27" ry="30" fill="#0E0E12"/><polygon points="15,36 18,3 40,20" fill="#0E0E12"/><polygon points="48,20 70,3 73,36" fill="#0E0E12"/><ellipse cx="44" cy="42" rx="31" ry="26" fill="#0E0E12"/><circle cx="31" cy="41" r="9" fill="#fff"/><circle cx="31" cy="41" r="4.8" fill="#0E0E12"/><circle cx="57" cy="41" r="9" fill="#fff"/><circle cx="57" cy="41" r="4.8" fill="#0E0E12"/><polygon points="41.5,53 46.5,53 44,56" fill="#fff"/></symbol>
+  <symbol id="pixel-scene" viewBox="0 0 320 180" preserveAspectRatio="xMidYMax slice"><rect x="0" y="0" width="320" height="16" style="fill:var(--p-b0)"/><rect x="0" y="16" width="320" height="16" style="fill:var(--p-b1)"/><rect x="0" y="32" width="320" height="16" style="fill:var(--p-b2)"/><rect x="0" y="48" width="320" height="16" style="fill:var(--p-b3)"/><rect x="0" y="64" width="320" height="16" style="fill:var(--p-b4)"/><rect x="0" y="80" width="320" height="16" style="fill:var(--p-b5)"/><rect x="0" y="96" width="320" height="16" style="fill:var(--p-b6)"/><rect x="0" y="112" width="320" height="16" style="fill:var(--p-b7)"/><g style="fill:var(--p-star);opacity:var(--p-starOp)"><rect x="118" y="21" width="1" height="1"/><rect x="137" y="53" width="1" height="1"/><rect x="48" y="16" width="1" height="1"/><rect x="246" y="46" width="1" height="1"/><rect x="60" y="35" width="1" height="1"/><rect x="185" y="15" width="1" height="1"/><rect x="268" y="44" width="1" height="1"/><rect x="90" y="14" width="1" height="1"/><rect x="58" y="39" width="1" height="1"/><rect x="143" y="16" width="1" height="1"/><rect x="97" y="17" width="1" height="1"/><rect x="177" y="39" width="1" height="1"/><rect x="51" y="64" width="1" height="1"/><rect x="180" y="19" width="1" height="1"/><rect x="278" y="26" width="1" height="1"/><rect x="197" y="52" width="1" height="1"/><rect x="185" y="15" width="1" height="1"/><rect x="183" y="49" width="1" height="1"/><rect x="137" y="15" width="1" height="1"/><rect x="92" y="14" width="1" height="1"/><rect x="178" y="66" width="1" height="1"/><rect x="70" y="30" width="1" height="1"/><rect x="143" y="21" width="1" height="1"/><rect x="174" y="19" width="1" height="1"/><rect x="182" y="31" width="1" height="1"/><rect x="179" y="64" width="1" height="1"/><rect x="210" y="23" width="1" height="1"/><rect x="62" y="49" width="1" height="1"/><rect x="182" y="52" width="1" height="1"/><rect x="84" y="35" width="1" height="1"/><rect x="60" y="47" width="1" height="1"/><rect x="218" y="16" width="1" height="1"/><rect x="180" y="15" width="1" height="1"/><rect x="194" y="25" width="1" height="1"/></g><g style="fill:var(--p-moon)"><rect x="232" y="25" width="0" height="1"/><rect x="228" y="26" width="8" height="1"/><rect x="226" y="27" width="12" height="1"/><rect x="225" y="28" width="14" height="1"/><rect x="225" y="29" width="14" height="1"/><rect x="224" y="30" width="16" height="1"/><rect x="224" y="31" width="16" height="1"/><rect x="223" y="32" width="18" height="1"/><rect x="223" y="33" width="18" height="1"/><rect x="223" y="34" width="18" height="1"/><rect x="223" y="35" width="18" height="1"/><rect x="223" y="36" width="18" height="1"/><rect x="224" y="37" width="16" height="1"/><rect x="224" y="38" width="16" height="1"/><rect x="225" y="39" width="14" height="1"/><rect x="225" y="40" width="14" height="1"/><rect x="226" y="41" width="12" height="1"/><rect x="228" y="42" width="8" height="1"/><rect x="232" y="43" width="0" height="1"/></g><g style="fill:var(--p-far)"><rect x="30" y="71" width="17" height="61"/><rect x="50" y="85" width="10" height="47"/><rect x="61" y="87" width="11" height="45"/><rect x="72" y="73" width="17" height="59"/><rect x="89" y="82" width="21" height="50"/><rect x="113" y="86" width="22" height="46"/><rect x="138" y="72" width="20" height="60"/><rect x="159" y="90" width="17" height="42"/><rect x="178" y="69" width="18" height="63"/><rect x="197" y="95" width="14" height="37"/><rect x="214" y="67" width="20" height="65"/><rect x="235" y="96" width="16" height="36"/><rect x="254" y="66" width="21" height="66"/><rect x="276" y="93" width="14" height="39"/></g><g style="fill:var(--p-glow)" opacity="0.55"><rect x="36" y="80" width="2" height="2"/><rect x="44" y="80" width="2" height="2"/><rect x="36" y="90" width="2" height="2"/><rect x="44" y="90" width="2" height="2"/><rect x="32" y="100" width="2" height="2"/><rect x="32" y="110" width="2" height="2"/><rect x="36" y="110" width="2" height="2"/><rect x="32" y="115" width="2" height="2"/><rect x="56" y="89" width="2" height="2"/><rect x="56" y="99" width="2" height="2"/><rect x="63" y="91" width="2" height="2"/><rect x="63" y="96" width="2" height="2"/><rect x="63" y="101" width="2" height="2"/><rect x="63" y="106" width="2" height="2"/><rect x="63" y="116" width="2" height="2"/><rect x="74" y="82" width="2" height="2"/><rect x="86" y="82" width="2" height="2"/><rect x="78" y="87" width="2" height="2"/><rect x="82" y="92" width="2" height="2"/><rect x="86" y="92" width="2" height="2"/><rect x="78" y="102" width="2" height="2"/><rect x="82" y="107" width="2" height="2"/><rect x="74" y="117" width="2" height="2"/><rect x="91" y="96" width="2" height="2"/><rect x="107" y="96" width="2" height="2"/><rect x="91" y="106" width="2" height="2"/><rect x="99" y="111" width="2" height="2"/><rect x="103" y="111" width="2" height="2"/><rect x="107" y="116" width="2" height="2"/><rect x="107" y="121" width="2" height="2"/><rect x="119" y="90" width="2" height="2"/><rect x="115" y="100" width="2" height="2"/><rect x="119" y="100" width="2" height="2"/><rect x="123" y="100" width="2" height="2"/><rect x="115" y="105" width="2" height="2"/><rect x="119" y="110" width="2" height="2"/><rect x="123" y="110" width="2" height="2"/><rect x="115" y="120" width="2" height="2"/><rect x="123" y="125" width="2" height="2"/><rect x="148" y="76" width="2" height="2"/><rect x="152" y="76" width="2" height="2"/><rect x="144" y="86" width="2" height="2"/><rect x="148" y="86" width="2" height="2"/><rect x="140" y="91" width="2" height="2"/><rect x="144" y="91" width="2" height="2"/><rect x="152" y="96" width="2" height="2"/><rect x="140" y="101" width="2" height="2"/><rect x="144" y="101" width="2" height="2"/><rect x="148" y="101" width="2" height="2"/><rect x="140" y="106" width="2" height="2"/><rect x="148" y="106" width="2" height="2"/><rect x="148" y="111" width="2" height="2"/><rect x="165" y="99" width="2" height="2"/><rect x="173" y="99" width="2" height="2"/><rect x="165" y="109" width="2" height="2"/><rect x="161" y="114" width="2" height="2"/><rect x="169" y="114" width="2" height="2"/><rect x="169" y="124" width="2" height="2"/><rect x="184" y="73" width="2" height="2"/><rect x="184" y="78" width="2" height="2"/><rect x="184" y="83" width="2" height="2"/><rect x="192" y="83" width="2" height="2"/><rect x="188" y="88" width="2" height="2"/><rect x="192" y="93" width="2" height="2"/><rect x="192" y="98" width="2" height="2"/><rect x="180" y="103" width="2" height="2"/><rect x="192" y="103" width="2" height="2"/><rect x="192" y="108" width="2" height="2"/><rect x="184" y="113" width="2" height="2"/><rect x="180" y="123" width="2" height="2"/><rect x="192" y="123" width="2" height="2"/><rect x="199" y="99" width="2" height="2"/><rect x="203" y="104" width="2" height="2"/><rect x="203" y="114" width="2" height="2"/><rect x="207" y="114" width="2" height="2"/><rect x="216" y="76" width="2" height="2"/><rect x="224" y="76" width="2" height="2"/><rect x="220" y="81" width="2" height="2"/><rect x="220" y="86" width="2" height="2"/><rect x="220" y="91" width="2" height="2"/><rect x="216" y="101" width="2" height="2"/><rect x="220" y="101" width="2" height="2"/><rect x="228" y="101" width="2" height="2"/><rect x="216" y="111" width="2" height="2"/><rect x="224" y="111" width="2" height="2"/><rect x="228" y="111" width="2" height="2"/><rect x="220" y="116" width="2" height="2"/><rect x="224" y="121" width="2" height="2"/><rect x="237" y="105" width="2" height="2"/><rect x="237" y="110" width="2" height="2"/><rect x="237" y="125" width="2" height="2"/><rect x="256" y="70" width="2" height="2"/><rect x="260" y="80" width="2" height="2"/><rect x="264" y="80" width="2" height="2"/><rect x="272" y="80" width="2" height="2"/><rect x="260" y="90" width="2" height="2"/><rect x="264" y="95" width="2" height="2"/><rect x="256" y="100" width="2" height="2"/><rect x="268" y="100" width="2" height="2"/><rect x="268" y="110" width="2" height="2"/><rect x="272" y="110" width="2" height="2"/><rect x="272" y="115" width="2" height="2"/><rect x="256" y="120" width="2" height="2"/><rect x="272" y="125" width="2" height="2"/><rect x="282" y="97" width="2" height="2"/><rect x="282" y="107" width="2" height="2"/><rect x="278" y="112" width="2" height="2"/><rect x="286" y="112" width="2" height="2"/><rect x="286" y="117" width="2" height="2"/></g><g style="fill:var(--p-near)"><rect x="30" y="107" width="15" height="29"/><rect x="47" y="110" width="25" height="26"/><rect x="75" y="105" width="26" height="31"/><rect x="102" y="116" width="20" height="20"/><rect x="125" y="109" width="18" height="27"/><rect x="145" y="96" width="25" height="40"/><rect x="171" y="114" width="18" height="22"/><rect x="191" y="122" width="12" height="14"/><rect x="206" y="114" width="13" height="22"/><rect x="221" y="106" width="23" height="30"/><rect x="247" y="100" width="12" height="36"/><rect x="262" y="111" width="25" height="25"/><rect x="289" y="99" width="17" height="37"/></g><g style="fill:var(--p-glow)" opacity="0.95"><rect x="40" y="111" width="2" height="2"/><rect x="32" y="116" width="2" height="2"/><rect x="36" y="121" width="2" height="2"/><rect x="40" y="126" width="2" height="2"/><rect x="49" y="114" width="2" height="2"/><rect x="65" y="114" width="2" height="2"/><rect x="69" y="119" width="2" height="2"/><rect x="49" y="124" width="2" height="2"/><rect x="53" y="124" width="2" height="2"/><rect x="61" y="124" width="2" height="2"/><rect x="69" y="124" width="2" height="2"/><rect x="49" y="129" width="2" height="2"/><rect x="57" y="129" width="2" height="2"/><rect x="85" y="109" width="2" height="2"/><rect x="81" y="114" width="2" height="2"/><rect x="85" y="114" width="2" height="2"/><rect x="93" y="114" width="2" height="2"/><rect x="81" y="119" width="2" height="2"/><rect x="93" y="119" width="2" height="2"/><rect x="89" y="124" width="2" height="2"/><rect x="93" y="124" width="2" height="2"/><rect x="97" y="124" width="2" height="2"/><rect x="85" y="129" width="2" height="2"/><rect x="104" y="120" width="2" height="2"/><rect x="108" y="120" width="2" height="2"/><rect x="112" y="125" width="2" height="2"/><rect x="116" y="125" width="2" height="2"/><rect x="131" y="113" width="2" height="2"/><rect x="135" y="113" width="2" height="2"/><rect x="139" y="123" width="2" height="2"/><rect x="151" y="100" width="2" height="2"/><rect x="155" y="100" width="2" height="2"/><rect x="151" y="105" width="2" height="2"/><rect x="151" y="110" width="2" height="2"/><rect x="155" y="110" width="2" height="2"/><rect x="159" y="110" width="2" height="2"/><rect x="147" y="120" width="2" height="2"/><rect x="155" y="120" width="2" height="2"/><rect x="147" y="125" width="2" height="2"/><rect x="151" y="125" width="2" height="2"/><rect x="163" y="125" width="2" height="2"/><rect x="167" y="125" width="2" height="2"/><rect x="173" y="118" width="2" height="2"/><rect x="181" y="118" width="2" height="2"/><rect x="177" y="128" width="2" height="2"/><rect x="181" y="128" width="2" height="2"/><rect x="193" y="126" width="2" height="2"/><rect x="208" y="118" width="2" height="2"/><rect x="216" y="128" width="2" height="2"/><rect x="223" y="110" width="2" height="2"/><rect x="231" y="110" width="2" height="2"/><rect x="239" y="110" width="2" height="2"/><rect x="227" y="115" width="2" height="2"/><rect x="235" y="115" width="2" height="2"/><rect x="239" y="120" width="2" height="2"/><rect x="231" y="125" width="2" height="2"/><rect x="235" y="125" width="2" height="2"/><rect x="249" y="104" width="2" height="2"/><rect x="249" y="124" width="2" height="2"/><rect x="253" y="129" width="2" height="2"/><rect x="272" y="115" width="2" height="2"/><rect x="276" y="115" width="2" height="2"/><rect x="280" y="115" width="2" height="2"/><rect x="268" y="125" width="2" height="2"/><rect x="276" y="125" width="2" height="2"/><rect x="295" y="103" width="2" height="2"/><rect x="295" y="108" width="2" height="2"/><rect x="299" y="108" width="2" height="2"/><rect x="303" y="108" width="2" height="2"/><rect x="295" y="113" width="2" height="2"/><rect x="295" y="118" width="2" height="2"/><rect x="291" y="123" width="2" height="2"/><rect x="303" y="123" width="2" height="2"/><rect x="291" y="128" width="2" height="2"/></g><g style="fill:var(--p-wall)"><rect x="0" y="0" width="34" height="180"/><rect x="286" y="0" width="34" height="180"/><rect x="0" y="0" width="320" height="8"/></g><g style="fill:var(--p-frame)"><rect x="30" y="6" width="4" height="132"/><rect x="286" y="6" width="4" height="132"/><rect x="30" y="6" width="260" height="3"/><rect x="158" y="6" width="4" height="132"/><rect x="34" y="72" width="252" height="3"/></g><rect x="0" y="136" width="320" height="5" style="fill:var(--p-deskTop)"/><rect x="0" y="141" width="320" height="39" style="fill:var(--p-desk)"/><g style="fill:var(--p-deskTop)" opacity="0.35"><rect x="0" y="152" width="320" height="1"/><rect x="0" y="166" width="320" height="1"/></g><g style="fill:var(--p-pot)"><rect x="52" y="126" width="12" height="10"/><rect x="50" y="124" width="16" height="3"/></g><g style="fill:var(--p-leaf)"><rect x="57" y="104" width="2" height="20"/><rect x="52" y="110" width="5" height="3"/><rect x="49" y="106" width="4" height="3"/><rect x="60" y="108" width="6" height="3"/><rect x="64" y="104" width="4" height="3"/><rect x="54" y="116" width="4" height="2"/><rect x="60" y="114" width="5" height="2"/><rect x="55" y="100" width="3" height="4"/></g><rect x="82" y="130" width="26" height="6" style="fill:var(--p-book1)"/><rect x="85" y="125" width="22" height="5" style="fill:var(--p-book2)"/><rect x="83" y="121" width="20" height="4" style="fill:var(--p-book1)"/><g style="fill:var(--p-mug)"><rect x="118" y="127" width="9" height="9"/><rect x="127" y="129" width="3" height="5"/></g><g style="fill:var(--p-steam)" opacity="0.7"><rect x="120" y="120" width="1" height="3"/><rect x="121" y="117" width="1" height="3"/><rect x="124" y="119" width="1" height="4"/><rect x="123" y="115" width="1" height="3"/></g><rect x="194" y="96" width="6" height="2" style="fill:var(--p-rim)"/><rect x="214" y="96" width="6" height="2" style="fill:var(--p-rim)"/><rect x="194" y="98" width="2" height="2" style="fill:var(--p-rim)"/><rect x="198" y="98" width="4" height="2" style="fill:var(--p-rim)"/><rect x="212" y="98" width="4" height="2" style="fill:var(--p-rim)"/><rect x="218" y="98" width="2" height="2" style="fill:var(--p-rim)"/><rect x="194" y="100" width="2" height="2" style="fill:var(--p-rim)"/><rect x="200" y="100" width="4" height="2" style="fill:var(--p-rim)"/><rect x="210" y="100" width="4" height="2" style="fill:var(--p-rim)"/><rect x="218" y="100" width="2" height="2" style="fill:var(--p-rim)"/><rect x="192" y="102" width="4" height="2" style="fill:var(--p-rim)"/><rect x="202" y="102" width="10" height="2" style="fill:var(--p-rim)"/><rect x="218" y="102" width="4" height="2" style="fill:var(--p-rim)"/><rect x="192" y="104" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="104" width="2" height="2" style="fill:var(--p-rim)"/><rect x="192" y="106" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="106" width="2" height="2" style="fill:var(--p-rim)"/><rect x="192" y="108" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="108" width="2" height="2" style="fill:var(--p-rim)"/><rect x="192" y="110" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="110" width="2" height="2" style="fill:var(--p-rim)"/><rect x="192" y="112" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="112" width="2" height="2" style="fill:var(--p-rim)"/><rect x="192" y="114" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="114" width="6" height="2" style="fill:var(--p-rim)"/><rect x="192" y="116" width="4" height="2" style="fill:var(--p-rim)"/><rect x="218" y="116" width="4" height="2" style="fill:var(--p-rim)"/><rect x="224" y="116" width="4" height="2" style="fill:var(--p-rim)"/><rect x="194" y="118" width="4" height="2" style="fill:var(--p-rim)"/><rect x="216" y="118" width="8" height="2" style="fill:var(--p-rim)"/><rect x="226" y="118" width="2" height="2" style="fill:var(--p-rim)"/><rect x="194" y="120" width="4" height="2" style="fill:var(--p-rim)"/><rect x="218" y="120" width="6" height="2" style="fill:var(--p-rim)"/><rect x="226" y="120" width="2" height="2" style="fill:var(--p-rim)"/><rect x="194" y="122" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="122" width="4" height="2" style="fill:var(--p-rim)"/><rect x="226" y="122" width="2" height="2" style="fill:var(--p-rim)"/><rect x="194" y="124" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="124" width="4" height="2" style="fill:var(--p-rim)"/><rect x="226" y="124" width="2" height="2" style="fill:var(--p-rim)"/><rect x="194" y="126" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="126" width="4" height="2" style="fill:var(--p-rim)"/><rect x="226" y="126" width="2" height="2" style="fill:var(--p-rim)"/><rect x="194" y="128" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="128" width="4" height="2" style="fill:var(--p-rim)"/><rect x="226" y="128" width="2" height="2" style="fill:var(--p-rim)"/><rect x="194" y="130" width="2" height="2" style="fill:var(--p-rim)"/><rect x="220" y="130" width="2" height="2" style="fill:var(--p-rim)"/><rect x="226" y="130" width="2" height="2" style="fill:var(--p-rim)"/><rect x="194" y="132" width="2" height="2" style="fill:var(--p-rim)"/><rect x="224" y="132" width="4" height="2" style="fill:var(--p-rim)"/><rect x="194" y="134" width="2" height="2" style="fill:var(--p-rim)"/><rect x="200" y="134" width="2" height="2" style="fill:var(--p-rim)"/><rect x="208" y="134" width="2" height="2" style="fill:var(--p-rim)"/><rect x="216" y="134" width="2" height="2" style="fill:var(--p-rim)"/><rect x="222" y="134" width="4" height="2" style="fill:var(--p-rim)"/><rect x="194" y="136" width="30" height="2" style="fill:var(--p-rim)"/><rect x="196" y="98" width="2" height="2" style="fill:var(--p-cat)"/><rect x="216" y="98" width="2" height="2" style="fill:var(--p-cat)"/><rect x="196" y="100" width="4" height="2" style="fill:var(--p-cat)"/><rect x="214" y="100" width="4" height="2" style="fill:var(--p-cat)"/><rect x="196" y="102" width="6" height="2" style="fill:var(--p-cat)"/><rect x="212" y="102" width="6" height="2" style="fill:var(--p-cat)"/><rect x="194" y="104" width="26" height="2" style="fill:var(--p-cat)"/><rect x="194" y="106" width="26" height="2" style="fill:var(--p-cat)"/><rect x="194" y="108" width="4" height="2" style="fill:var(--p-cat)"/><rect x="204" y="108" width="6" height="2" style="fill:var(--p-cat)"/><rect x="216" y="108" width="4" height="2" style="fill:var(--p-cat)"/><rect x="194" y="110" width="4" height="2" style="fill:var(--p-cat)"/><rect x="200" y="110" width="2" height="2" style="fill:var(--p-cat)"/><rect x="204" y="110" width="6" height="2" style="fill:var(--p-cat)"/><rect x="212" y="110" width="2" height="2" style="fill:var(--p-cat)"/><rect x="216" y="110" width="4" height="2" style="fill:var(--p-cat)"/><rect x="194" y="112" width="4" height="2" style="fill:var(--p-cat)"/><rect x="204" y="112" width="6" height="2" style="fill:var(--p-cat)"/><rect x="216" y="112" width="4" height="2" style="fill:var(--p-cat)"/><rect x="194" y="114" width="12" height="2" style="fill:var(--p-cat)"/><rect x="208" y="114" width="12" height="2" style="fill:var(--p-cat)"/><rect x="196" y="116" width="22" height="2" style="fill:var(--p-cat)"/><rect x="222" y="116" width="2" height="2" style="fill:var(--p-cat)"/><rect x="198" y="118" width="18" height="2" style="fill:var(--p-cat)"/><rect x="224" y="118" width="2" height="2" style="fill:var(--p-cat)"/><rect x="198" y="120" width="20" height="2" style="fill:var(--p-cat)"/><rect x="224" y="120" width="2" height="2" style="fill:var(--p-cat)"/><rect x="196" y="122" width="24" height="2" style="fill:var(--p-cat)"/><rect x="224" y="122" width="2" height="2" style="fill:var(--p-cat)"/><rect x="196" y="124" width="24" height="2" style="fill:var(--p-cat)"/><rect x="224" y="124" width="2" height="2" style="fill:var(--p-cat)"/><rect x="196" y="126" width="24" height="2" style="fill:var(--p-cat)"/><rect x="224" y="126" width="2" height="2" style="fill:var(--p-cat)"/><rect x="196" y="128" width="24" height="2" style="fill:var(--p-cat)"/><rect x="224" y="128" width="2" height="2" style="fill:var(--p-cat)"/><rect x="196" y="130" width="24" height="2" style="fill:var(--p-cat)"/><rect x="222" y="130" width="4" height="2" style="fill:var(--p-cat)"/><rect x="196" y="132" width="28" height="2" style="fill:var(--p-cat)"/><rect x="196" y="134" width="4" height="2" style="fill:var(--p-cat)"/><rect x="202" y="134" width="6" height="2" style="fill:var(--p-cat)"/><rect x="210" y="134" width="6" height="2" style="fill:var(--p-cat)"/><rect x="218" y="134" width="4" height="2" style="fill:var(--p-cat)"/><rect x="198" y="108" width="6" height="2" fill="#FFFFFF"/><rect x="210" y="108" width="6" height="2" fill="#FFFFFF"/><rect x="198" y="110" width="2" height="2" fill="#FFFFFF"/><rect x="202" y="110" width="2" height="2" fill="#FFFFFF"/><rect x="210" y="110" width="2" height="2" fill="#FFFFFF"/><rect x="214" y="110" width="2" height="2" fill="#FFFFFF"/><rect x="198" y="112" width="6" height="2" fill="#FFFFFF"/><rect x="210" y="112" width="6" height="2" fill="#FFFFFF"/><rect x="206" y="114" width="2" height="2" fill="#FFFFFF"/></symbol>
 </svg>
 
 <div class="shell">
 
-  <div class="topbar">
-    <div class="mark">Teacher<span>Support</span></div>
-    <div class="topbar-actions">
-      <button class="btn-quiet" id="btnQuickLesson">Generate lesson</button>
-      <button class="btn-quiet" id="btnDemoData">Demo data</button>
-      <button class="btn-quiet" id="btnExport">Export</button>
-      <button class="btn-quiet" id="btnImport">Import</button>
-      <button class="btn-quiet" id="btnReset">Reset</button>
-      <button class="btn btn-ghost" id="todayBtn">Today</button>
-      <button class="btn btn-primary" id="addBtn">Add lesson</button>
+  <header class="topbar">
+    <div class="logo">
+      <div class="cat-col"><svg width="26" height="32" aria-hidden="true"><use href="#cat"/></svg><div class="ped"></div></div>
+      <b>TeacherSupport</b>
     </div>
-  </div>
-
-  <nav class="tabs" aria-label="Application sections">
-    <button class="tab active" data-tab="today">Today</button>
-    <button class="tab" data-tab="students">Student profiles</button>
-    <button class="tab" data-tab="lesson">Lesson builder</button>
-    <button class="tab" data-tab="history">History</button>
-    <button class="tab" data-tab="analytics">Analytics</button>
-    <button class="tab" data-tab="model">Model setup</button>
-    <button class="tab" data-tab="chat">AI Chat</button>
-  </nav>
+    <nav class="nav" aria-label="Разделы">
+      <button class="tab active" data-tab="today">Сегодня</button>
+      <button class="tab" data-tab="students">Ученики</button>
+      <button class="tab" data-tab="lesson">Материалы</button>
+      <button class="tab" data-tab="modules">Модули</button>
+      <details class="more">
+        <summary>Ещё</summary>
+        <div class="menu">
+          <button class="tab" data-tab="history">История</button>
+          <button class="tab" data-tab="analytics">Аналитика</button>
+          <button class="tab" data-tab="chat">AI-чат</button>
+          <button class="tab" data-tab="model">Модель</button>
+        </div>
+      </details>
+    </nav>
+    <details class="profile">
+      <summary class="avatar" id="avatar" aria-label="Профиль">•</summary>
+      <div class="menu">
+        <button id="btnRename">Изменить имя</button>
+        <button id="btnDemoData">Демо-данные</button>
+        <button id="btnExport">Экспорт данных</button>
+        <button id="btnImport">Импорт данных</button>
+        <button id="btnReset" class="danger">Сбросить всё</button>
+      </div>
+    </details>
+  </header>
 
   <main>
-
     <section class="panel active" id="today">
-      <div class="mascot-row">
-        <svg class="mascot"><use href="#mascot-cat"/></svg>
-        <div class="bubble-wrap">
-          <div class="bubble" id="mascotLine">Ready when you are!</div>
+      <div style="display:flex;flex-direction:column;gap:28px">
+        <div class="greet">
+          <div class="greet-text">
+            <h1 id="greetTitle">Добрый день</h1>
+            <p class="sub" id="greetSub"></p>
+          </div>
+          <div class="hint-wrap">
+            <div class="hint" id="hintText" role="status"></div>
+            <div class="cat-col"><svg class="px" width="52" height="64" aria-hidden="true"><use href="#cat"/></svg><div class="ped-lg"></div></div>
+          </div>
         </div>
-      </div>
-      <div class="hero">
-        <p class="eyebrow" id="eyebrow">Good afternoon</p>
-        <h1 id="dayTitle"></h1>
-        <p class="daystat" id="dayStat"></p>
-      </div>
-      <div class="stats-row">
-        <span><b id="metricStudents">0</b> students</span>
-        <span><b id="metricLessons">0</b> lessons saved</span>
-        <span>avg score <b id="metricAvgScore">0/10</b></span>
-        <span>model: <b id="metricModel">Mock</b></span>
-      </div>
 
-      <div class="grid">
+        <div class="tiles">
+          <button class="tile tile-primary" id="btnQuickLesson">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span><span class="t1">Создать урок</span><span class="t2">План, раздатки и ключ ответов отдельно</span></span>
+          </button>
+          <button class="tile" id="btnStartLesson">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>
+            <span><span class="t1">Начать урок</span><span class="t2" id="startSub">Ближайший урок появится здесь</span></span>
+          </button>
+          <button class="tile" id="btnSendModule">
+            <span class="soon">скоро</span>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L3 10l7 3 3 7z"/></svg>
+            <span><span class="t1">Отправить модуль</span><span class="t2">Ссылкой в Telegram, WhatsApp или на почту</span></span>
+          </button>
+          <button class="tile tile-focus" id="btnFocus">
+            <svg class="scene px" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#pixel-scene"/></svg>
+            <span class="cap">
+              <span class="row1"><span class="t1">Фокус-сессия</span><span class="pix" style="font-size:22px;color:#FFC266">25:00</span></span>
+              <span class="t2">Таймер, lo-fi и сцена для подготовки</span>
+            </span>
+          </button>
+        </div>
 
-        <div class="col">
-          <section class="card">
-            <div class="cal-head">
-              <button class="nav" id="prevM" aria-label="Previous month">‹</button>
-              <span class="cal-month" id="calMonth"></span>
-              <button class="nav" id="nextM" aria-label="Next month">›</button>
-            </div>
-            <div class="cal-grid" id="calGrid"></div>
-          </section>
-
-          <section class="card">
+        <div class="two">
+          <section class="card main" aria-labelledby="todayH">
             <div class="card-head">
-              <h2>Needs checking</h2>
-              <span class="count" id="hwCount"></span>
+              <h2 id="todayH">Сегодня</h2>
+              <div class="acts">
+                <button class="link" id="btnToggleSchedule" aria-expanded="false" aria-controls="schedulePanel">Расписание</button>
+                <button class="btn btn-s" id="addBtn">+ Урок</button>
+              </div>
             </div>
-            <div id="hwList"></div>
+            <div id="todayList"></div>
+          </section>
+          <section class="card side" aria-labelledby="modH">
+            <div class="card-head"><h2 id="modH">Модули на проверке</h2></div>
+            <div id="modList"></div>
+            <p class="note">Сюда приходит только первая попытка. Повторные прохождения остаются у ученика.</p>
           </section>
         </div>
 
-        <section class="card">
-          <div class="card-head">
-            <h2 id="railTitle">Schedule</h2>
-            <span class="count" id="railRange"></span>
+        <section class="schedule" id="schedulePanel" hidden aria-label="Расписание">
+          <div class="head">
+            <h2 id="railTitle">Расписание</h2>
+            <p id="railRange"></p>
           </div>
-          <div class="progress-row">
-            <div class="track"><div class="fill" id="fill" style="width:0%"></div></div>
-            <span class="progress-label" id="progressLabel"></span>
+          <div class="col">
+            <div class="card">
+              <div class="cal-head">
+                <button class="nav-b" id="prevM" aria-label="Предыдущий месяц">‹</button>
+                <span class="cal-month" id="calMonth"></span>
+                <button class="nav-b" id="nextM" aria-label="Следующий месяц">›</button>
+              </div>
+              <div class="cal-grid" id="calGrid"></div>
+              <div style="margin-top:12px"><button class="link" id="todayBtn">К сегодняшнему дню</button></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>Домашние задания</h2><span class="note" id="hwCount" style="margin:0"></span></div>
+              <div id="hwList"></div>
+            </div>
           </div>
-          <div id="railWrap"></div>
+          <div class="card">
+            <div class="progress-row">
+              <div class="track"><div class="fill" id="fill" style="width:0"></div></div>
+              <span class="progress-label" id="progressLabel"></span>
+            </div>
+            <div id="railWrap"></div>
+          </div>
         </section>
+      </div>
+    </section>
 
+    <section class="panel" id="modules">
+      <div class="card">
+        <div class="card-head"><h2>Модули</h2></div>
+        <p class="note" style="margin:0 0 8px">Модуль — самопроверяемое задание после урока. Отправка ученикам и приём ответов появятся вместе с серверной частью; пока здесь демонстрационные данные и ручная отметка проверки.</p>
+        <div id="modulesFull"></div>
       </div>
     </section>
 
@@ -691,60 +615,71 @@ input:focus,select:focus{outline:none;box-shadow:3px 3px 0 var(--accent-2)}
       </section>
 
     </div>
+
   </main>
 </div>
 
-<!-- add / edit schedule slot -->
 <div class="overlay" id="overlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-    <h2 id="sheetTitle">Add lesson</h2>
-
-    <div class="field">
-      <label for="fStudent">Student</label>
-      <input type="text" id="fStudent" placeholder="e.g. Anna Kováčová" maxlength="40">
+    <h2 id="sheetTitle">Новый урок</h2>
+    <div class="field"><label for="fStudent">Ученик</label><input type="text" id="fStudent" list="studentList" autocomplete="off" placeholder="Имя ученика"><datalist id="studentList"></datalist></div>
+    <div class="field"><label>Предмет</label>
+      <div class="seg" id="fSubject"><button type="button" data-v="English" aria-pressed="true">Английский</button><button type="button" data-v="Math" aria-pressed="false">Математика</button></div>
     </div>
+    <div class="field row2">
+      <div><label for="fLevel">Уровень</label><input type="text" id="fLevel" placeholder="B1"></div>
+      <div><label for="fStart">Начало</label><input type="time" id="fStart" value="16:00"></div>
+    </div>
+    <div class="field"><label for="fLen">Длительность</label>
+      <select id="fLen"><option value="30">30 минут</option><option value="45">45 минут</option><option value="60" selected>60 минут</option><option value="90">90 минут</option></select>
+    </div>
+    <div class="field"><label>Повторять по дням</label><div class="dows" id="fDays"></div></div>
+    <p class="err" id="fErr" hidden></p>
+    <div class="sheet-actions"><button class="btn" id="cancelBtn" type="button">Отмена</button><button class="btn btn-p" id="saveBtn" type="button">Сохранить</button></div>
+  </div>
+</div>
 
-    <div class="field">
-      <label>Subject</label>
-      <div class="seg" id="fSubject">
-        <button type="button" data-v="English">English</button>
-        <button type="button" data-v="Math">Math</button>
+<div class="focus" id="focus" hidden role="dialog" aria-modal="true" aria-label="Фокус-сессия">
+  <svg class="scene px" id="focusScene" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><use href="#pixel-scene"/></svg>
+  <div class="focus-inner">
+    <div class="focus-top">
+      <button class="pbox exit" id="fExit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Выйти из фокуса</button>
+      <div class="pbox counter" id="fCounter"></div>
+    </div>
+    <div class="focus-mid">
+      <div class="pbox focus-card">
+        <div>
+          <div class="small" id="fTitle">Подготовка урока</div>
+        </div>
+        <div class="time" id="fTime" aria-live="off">25:00</div>
+        <div class="segs" id="fSegs" aria-hidden="true"></div>
+        <div class="small" id="fPhase"></div>
+        <div class="btns">
+          <button class="pbox amber" id="fToggle">Пауза</button>
+          <button class="ghost" id="fFinish">Закончить сессию</button>
+        </div>
+      </div>
+      <div class="pbox focus-card" style="flex-basis:340px">
+        <div class="cl-head"><b>Что осталось</b><span class="pix" id="fLeft"></span></div>
+        <div id="fTasks"></div>
       </div>
     </div>
-
-    <div class="field">
-      <label for="fLevel">Level</label>
-      <input type="text" id="fLevel" placeholder="e.g. B1, or Grade 7" maxlength="24">
-    </div>
-
-    <div class="row">
-      <div class="field">
-        <label for="fStart">Starts</label>
-        <input type="time" id="fStart" step="900" value="09:00">
+    <div class="pbox focus-player">
+      <div class="left">
+        <button class="play" id="fPlay" aria-label="Пауза звука"></button>
+        <div class="trk"><b id="fTrack"></b><span id="fTrackSub">lo-fi · звуки сцены включены</span></div>
       </div>
-      <div class="field">
-        <label for="fLen">Length</label>
-        <select id="fLen">
-          <option value="30">30 min</option>
-          <option value="45">45 min</option>
-          <option value="60" selected>60 min</option>
-          <option value="90">90 min</option>
-        </select>
+      <div class="vol"><label for="fVol">Громкость</label><input type="range" id="fVol" min="0" max="100" value="55"></div>
+      <div class="scenes" id="fScenes">
+        <button data-scene="night" aria-pressed="true">Ночной город</button>
+        <button data-scene="dusk" aria-pressed="false">Закат</button>
+        <button disabled title="Появится позже">Домик у озера · скоро</button>
       </div>
-    </div>
-
-    <div class="field">
-      <label>Repeats on</label>
-      <div class="dows" id="fDays"></div>
-      <p class="err" id="fErr" hidden>Pick at least one day.</p>
-    </div>
-
-    <div class="sheet-actions">
-      <button class="btn-quiet" id="cancelBtn">Cancel</button>
-      <button class="btn btn-primary" id="saveBtn">Save lesson</button>
     </div>
   </div>
 </div>
+
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script src="app.js"></script>
 </body>

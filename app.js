@@ -226,6 +226,24 @@ function normalizeState(state) {
     done: Boolean(item.done)
   })) : [];
 
+  state.modules = Array.isArray(state.modules) ? state.modules.map(item => ({
+    id: item.id || uid('mod'),
+    studentId: item.studentId || null,
+    student: item.student || '',
+    title: item.title || '',
+    flag: item.flag || '',
+    firstAttempt: item.firstAttempt !== false,
+    status: item.status === 'reviewed' ? 'reviewed' : 'pending'
+  })) : [];
+  const focusState = state.focus && typeof state.focus === 'object' ? state.focus : {};
+  state.focus = {
+    sessions: Number.isFinite(Number(focusState.sessions)) ? Math.max(0, Number(focusState.sessions)) : 0,
+    scene: focusState.scene === 'dusk' ? 'dusk' : 'night',
+    volume: Number.isFinite(Number(focusState.volume)) ? clamp(Number(focusState.volume), 0, 100) : 55,
+    day: typeof focusState.day === 'string' ? focusState.day : '',
+    checked: focusState.checked && typeof focusState.checked === 'object' ? focusState.checked : {}
+  };
+
   if (!state.students.length) {
     const id = uid('stu');
     state.students.push({
@@ -1566,15 +1584,22 @@ function fillDemoData() {
   ];
   const todayDow = new Date().getDay();
   const otherDow = (todayDow + 2) % 7;
+  // Demo lessons start a few hours from now so "today" always has an upcoming one.
+  const demoStart = ahead => `${String(Math.min(new Date().getHours() + ahead, 22)).padStart(2, '0')}:00`;
   app.state.schedule = [
-    { id: uid('sched'), studentId: first.id, student: first.name, subject: 'English', level: 'A2', start: '09:00', len: 45, days: [todayDow, otherDow], from: '2000-01-01', status: {} },
-    { id: uid('sched'), studentId: secondId, student: 'Anna M.', subject: 'Math', level: 'Grade 7', start: '13:00', len: 60, days: [todayDow], from: '2000-01-01', status: {} }
+    { id: uid('sched'), studentId: first.id, student: first.name, subject: 'English', level: 'A2', start: demoStart(1), len: 45, days: [todayDow, otherDow], from: '2000-01-01', status: {} },
+    { id: uid('sched'), studentId: secondId, student: 'Anna M.', subject: 'Math', level: 'Grade 7', start: demoStart(3), len: 60, days: [todayDow], from: '2000-01-01', status: {} }
   ];
   const soon = n => new Date(Date.now() + 86400000 * n).toISOString().slice(0, 10);
   app.state.homework = [
     { id: uid('hw'), studentId: first.id, student: first.name, task: 'Present Simple, worksheet 2', due: soon(-1), done: false },
     { id: uid('hw'), studentId: secondId, student: 'Anna M.', task: 'Fractions, problems 5-10', due: soon(0), done: false },
     { id: uid('hw'), studentId: first.id, student: first.name, task: 'Read one short story', due: soon(2), done: false }
+  ];
+  app.state.modules = [
+    { id: uid('mod'), studentId: first.id, student: first.name, title: 'Past Simple · эссе', flag: 'Эссе глянуть', firstAttempt: true, status: 'pending' },
+    { id: uid('mod'), studentId: secondId, student: 'Anna M.', title: 'Дроби · тест', flag: 'AI уверен · 11/12', firstAttempt: true, status: 'pending' },
+    { id: uid('mod'), studentId: secondId, student: 'Anna M.', title: 'Уравнения · задачи', flag: 'Задача 6 под вопросом', firstAttempt: true, status: 'pending' }
   ];
   saveState();
   syncStudentForm();
@@ -1991,120 +2016,249 @@ function updateChatContextBar() {
   if (el) el.textContent = activeStudent()?.name || 'Student';
 }
 
-// ── Today / Schedule (day-rail view) ────────────────────────────────────────
-// Recurring weekly schedule, separate from app.state.lessons (which are saved
-// AI-generated lesson sessions). Reuses escapeHtml/saveState/uid/defaultChecklist
-// from the rest of the app; "sched"/"Today" prefixes avoid colliding with the
-// lesson-builder's own concepts of the same generic names.
+// ── Today / Schedule / Modules / Focus session ──────────────────────────────
+// The weekly schedule is separate from app.state.lessons (saved AI-generated
+// lesson sessions). Interface language of this shell is Russian; the working
+// panels (students, lesson builder, analytics, ...) are still English.
 
-const SCHED_DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const SCHED_DOW1 = ['S','M','T','W','T','F','S'];
-const SCHED_MONTHS = ['January','February','March','April','May','June','July',
-                'August','September','October','November','December'];
+const SCHED_DOW = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const SCHED_DOW_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const RU_WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const RU_MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const RU_MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const SUBJECT_RU = { English: 'Английский', Math: 'Математика' };
 
-const schedKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const schedMins = t => (+t.slice(0,2))*60 + (+t.slice(3,5));
-const schedHhmm = m => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
-const schedDur  = m => m >= 60 ? (m%60 ? `${Math.floor(m/60)}h ${m%60}m` : `${Math.floor(m/60)}h`) : `${m}m`;
+const schedKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const schedMins = t => (+t.slice(0, 2)) * 60 + (+t.slice(3, 5));
+const schedHhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const schedDur = m => m >= 60 ? (m % 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${Math.floor(m / 60)} ч`) : `${m} мин`;
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-const schedToday = new Date(); schedToday.setHours(0,0,0,0);
+function ruPlural(n, one, few, many) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b > 1 && b < 5) return few;
+  if (b === 1) return one;
+  return many;
+}
+
+const schedToday = new Date(); schedToday.setHours(0, 0, 0, 0);
 let schedSelected = new Date(schedToday);
 let schedViewMonth = new Date(schedToday.getFullYear(), schedToday.getMonth(), 1);
 let schedEditing = null;
 let schedSubject = 'English';
 let schedDays = [];
 
-function scheduleOn(date){
+function scheduleOn(date) {
   const k = schedKey(date), dow = date.getDay();
   return app.state.schedule
     .filter(l => l.days.includes(dow) && k >= l.from)
-    .sort((a,b) => schedMins(a.start) - schedMins(b.start))
-    .map(l => ({...l, state: l.status[k] || 'planned'}));
+    .sort((a, b) => schedMins(a.start) - schedMins(b.start))
+    .map(l => ({ ...l, state: l.status[k] || 'planned' }));
 }
 const schedCountOn = date => scheduleOn(date).length;
 
-function computeTeachingStreak(){
-  let streak = 0;
-  const cursor = new Date(schedToday);
-  if (!scheduleOn(cursor).some(l => l.state === 'done')) cursor.setDate(cursor.getDate() - 1);
-  while (scheduleOn(cursor).some(l => l.state === 'done')) {
-    streak++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
-}
-
-function updateMascotLine(ls){
-  const el = $('mascotLine');
+function showToast(message, ms = 3500) {
+  const el = $('toast');
   if (!el) return;
-  const streak = computeTeachingStreak();
-  const streakSuffix = streak >= 2 ? ` 🔥 ${streak} day streak` : '';
-  let line;
-  if (!ls.length) {
-    line = 'No lessons today — good day to plan ahead.';
-  } else {
-    const done = ls.filter(l => l.state === 'done').length;
-    if (done === 0) line = "Let's get today started!";
-    else if (done === ls.length) line = `All ${done} done for today, nice work!${streakSuffix}`;
-    else line = `${done} of ${ls.length} done — keep going!${streakSuffix}`;
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+const pendingModules = () => app.state.modules.filter(m => m.status === 'pending');
+
+function todayLessons() {
+  return scheduleOn(schedToday).filter(l => l.state !== 'cancelled');
+}
+
+function nextLessonToday() {
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  return todayLessons().find(l => l.state !== 'done' && schedMins(l.start) + l.len > nowMins) || null;
+}
+
+function greetingFor(hour) {
+  if (hour < 5) return 'Доброй ночи';
+  if (hour < 12) return 'Доброе утро';
+  if (hour < 18) return 'Добрый день';
+  return 'Добрый вечер';
+}
+
+function teacherName() {
+  const name = (app.state.teacher?.name || '').trim();
+  return name && name !== 'Teacher' ? name : '';
+}
+
+function renderHome() {
+  const name = teacherName();
+  const greet = greetingFor(new Date().getHours());
+  $('greetTitle').textContent = name ? `${greet}, ${name}` : greet;
+  const avatar = $('avatar');
+  if (avatar) avatar.textContent = name ? name.charAt(0).toUpperCase() : '•';
+
+  const lessons = todayLessons();
+  const pending = pendingModules().length;
+  const dateText = `${cap1(RU_WEEKDAYS[schedToday.getDay()])}, ${schedToday.getDate()} ${RU_MONTHS_GEN[schedToday.getMonth()]}`;
+  const parts = [dateText];
+  parts.push(lessons.length
+    ? `${lessons.length} ${ruPlural(lessons.length, 'урок', 'урока', 'уроков')} сегодня`
+    : 'сегодня уроков нет');
+  if (pending) {
+    parts.push(`${pending} ${ruPlural(pending, 'модуль ждёт', 'модуля ждут', 'модулей ждут')} проверки`);
   }
-  el.textContent = line;
+  $('greetSub').textContent = parts.join(' · ');
+
+  const next = nextLessonToday();
+  let hint;
+  if (!lessons.length) hint = 'Уроков сегодня нет. Хороший день, чтобы подготовить материалы наперёд.';
+  else if (!next) hint = lessons.every(l => l.state === 'done')
+    ? 'Все уроки на сегодня проведены. Спасибо за работу!'
+    : 'Уроки на сегодня прошли — отметьте, какие из них проведены.';
+  else hint = `Ближайший урок — ${next.student} в ${next.start}. План можно собрать за пару минут.`;
+  $('hintText').textContent = hint;
+
+  $('startSub').textContent = next
+    ? `Ближайший: ${next.student}, ${next.start}`
+    : (lessons.length ? 'На сегодня уроков больше нет' : 'Добавьте урок в расписание');
+
+  renderTodayList(lessons, next);
+  renderModuleLists();
 }
 
-function renderTodayHero(){
-  const eyebrowEl = $('eyebrow');
-  if (!eyebrowEl) return;
-  const h = new Date().getHours();
-  const teacherName = app.state.teacher?.name || 'Teacher';
-  eyebrowEl.textContent = `Good ${h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'}, ${teacherName}`;
+function renderTodayList(lessons, next) {
+  const box = $('todayList');
+  if (!box) return;
+  if (!lessons.length) {
+    box.innerHTML = `<div class="empty"><b>На сегодня уроков нет.</b>Добавьте урок кнопкой «+ Урок» — он повторится в выбранные дни недели.</div>`;
+    return;
+  }
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  box.innerHTML = '';
+  lessons.forEach(l => {
+    const done = l.state === 'done';
+    const isNext = next && next.id === l.id;
+    const upcoming = schedMins(l.start) > nowMins;
+    const label = done ? 'Открыть' : isNext ? 'Начать' : upcoming ? 'Подготовить' : 'Открыть';
 
-  const isToday = schedKey(schedSelected) === schedKey(schedToday);
-  $('dayTitle').textContent =
-    (isToday ? 'Today, ' : '') +
-    schedSelected.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+    const row = document.createElement('div');
+    row.className = 'row' + (done ? ' done' : '');
+    row.innerHTML = `
+      <span class="time">${l.start}</span>
+      <div class="who"><b>${escapeHtml(l.student)} · ${escapeHtml(l.level)}</b><span>${SUBJECT_RU[l.subject] || escapeHtml(l.subject)} · ${l.len} мин</span></div>
+      <div class="row-actions"></div>`;
+    const acts = row.querySelector('.row-actions');
 
-  const ls = scheduleOn(schedSelected).filter(l => l.state !== 'cancelled');
-  updateMascotLine(ls);
-  const stat = $('dayStat');
-  if(!ls.length){ stat.innerHTML = 'Nothing booked yet.'; return; }
+    const mark = document.createElement('button');
+    mark.className = 'btn-done' + (done ? ' on' : '');
+    mark.textContent = done ? 'Проведён ✓' : 'Отметить';
+    mark.setAttribute('aria-pressed', done);
+    mark.setAttribute('aria-label', `${done ? 'Снять отметку' : 'Отметить проведённым'}: ${l.student}, ${l.start}`);
+    mark.onclick = () => toggleLessonDone(l.id, schedToday);
 
-  const teaching = ls.reduce((s,l) => s + l.len, 0);
-  const first = schedMins(ls[0].start);
-  const last  = Math.max(...ls.map(l => schedMins(l.start) + l.len));
-  const free  = (last - first) - teaching;
-  stat.innerHTML =
-    `<b>${ls.length}</b> lesson${ls.length>1?'s':''} · ${schedHhmm(first)}–${schedHhmm(last)} · ` +
-    `<b>${schedDur(teaching)}</b> teaching` + (free > 0 ? ` · ${schedDur(free)} between` : '');
+    const go = document.createElement('button');
+    go.className = 'btn btn-s' + (isNext ? ' btn-p' : '');
+    go.textContent = label;
+    go.onclick = () => startLessonFor(l);
+
+    acts.append(mark, go);
+    box.appendChild(row);
+  });
 }
 
-function renderTodayCal(){
+function toggleLessonDone(id, date) {
+  const src = app.state.schedule.find(x => x.id === id);
+  if (!src) return;
+  const k = schedKey(date);
+  if (src.status[k] === 'done') delete src.status[k]; else src.status[k] = 'done';
+  saveState();
+  renderToday();
+}
+
+function startLessonFor(l) {
+  const wanted = l.student.trim().toLowerCase();
+  const student = app.state.students.find(s => s.id === l.studentId)
+    || app.state.students.find(s => s.name.trim().toLowerCase() === wanted);
+  if (student) selectStudent(student.id);
+  const subject = $('lessonSubject');
+  if (subject && subject.value !== l.subject) {
+    subject.value = l.subject;
+    syncSubjectLessonFields(l.subject);
+  }
+  const level = $('lessonLevel');
+  if (level && l.level && l.level !== '—' && [...(level.options || [])].some(o => o.value === l.level)) level.value = l.level;
+  generateLessonPlan();
+  setActiveTab('lesson');
+  window.scrollTo({ top: 0 });
+}
+
+// ── Modules (demo data only until a backend exists) ─────────────────────────
+function moduleRowHtml(m) {
+  const tone = m.status === 'reviewed' ? ' ok' : '';
+  const badge = m.status === 'reviewed' ? 'Проверено' : escapeHtml(m.flag || 'Ждёт проверки');
+  const action = m.status === 'reviewed' ? 'Вернуть' : 'Проверено';
+  return `<div class="mod">
+    <div class="who"><b>${escapeHtml(m.student)} · ${escapeHtml(m.title)}</b><span>${m.firstAttempt ? 'Первая попытка' : 'Повторное прохождение'}</span></div>
+    <div class="row-actions"><span class="badge${tone}">${badge}</span><button class="btn btn-s" data-mod="${escapeHtml(m.id)}">${action}</button></div>
+  </div>`;
+}
+
+function renderModuleLists() {
+  const side = $('modList');
+  if (side) {
+    const list = pendingModules().slice(0, 5);
+    side.innerHTML = list.length
+      ? list.map(m => moduleRowHtml(m)).join('')
+      : `<div class="empty"><b>Пока ничего на проверке.</b>Здесь появятся модули, которые ученики прошли впервые.</div>`;
+  }
+  const full = $('modulesFull');
+  if (full) {
+    const all = [...app.state.modules].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
+    full.innerHTML = all.length
+      ? all.map(m => moduleRowHtml(m)).join('')
+      : `<div class="empty"><b>Модулей пока нет.</b>Загрузите демо-данные из меню профиля, чтобы увидеть, как это будет выглядеть.</div>`;
+  }
+  document.querySelectorAll('[data-mod]').forEach(btn => {
+    btn.onclick = () => {
+      const m = app.state.modules.find(x => x.id === btn.dataset.mod);
+      if (!m) return;
+      m.status = m.status === 'pending' ? 'reviewed' : 'pending';
+      saveState();
+      renderHome();
+    };
+  });
+}
+
+// ── Schedule section (calendar, day rail, homework) ─────────────────────────
+function renderTodayCal() {
   const grid = $('calGrid');
   if (!grid) return;
   grid.innerHTML = '';
-  $('calMonth').textContent =
-    `${SCHED_MONTHS[schedViewMonth.getMonth()]} ${schedViewMonth.getFullYear()}`;
+  $('calMonth').textContent = `${cap1(RU_MONTHS[schedViewMonth.getMonth()])} ${schedViewMonth.getFullYear()}`;
 
-  SCHED_DOW1.forEach(d => {
+  SCHED_DOW_ORDER.forEach(i => {
     const s = document.createElement('span');
-    s.className = 'dow'; s.textContent = d; grid.appendChild(s);
+    s.className = 'dow'; s.textContent = SCHED_DOW[i]; grid.appendChild(s);
   });
 
   const y = schedViewMonth.getFullYear(), m = schedViewMonth.getMonth();
-  const lead = new Date(y,m,1).getDay();
-  const total = new Date(y,m+1,0).getDate();
+  const lead = (new Date(y, m, 1).getDay() + 6) % 7;
+  const total = new Date(y, m + 1, 0).getDate();
 
-  for(let i=0;i<lead;i++){
+  for (let i = 0; i < lead; i++) {
     const e = document.createElement('div'); e.className = 'day is-empty'; grid.appendChild(e);
   }
-  for(let d=1;d<=total;d++){
-    const date = new Date(y,m,d); date.setHours(0,0,0,0);
+  for (let d = 1; d <= total; d++) {
+    const date = new Date(y, m, d); date.setHours(0, 0, 0, 0);
     const b = document.createElement('button');
     b.className = 'day';
     b.textContent = d;
-    b.setAttribute('aria-label', date.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}));
-    if(schedKey(date) === schedKey(schedToday))    b.classList.add('is-today');
-    if(schedKey(date) === schedKey(schedSelected)) b.classList.add('is-sel');
-    if(schedCountOn(date)){
+    b.setAttribute('aria-label', `${d} ${RU_MONTHS_GEN[m]}, ${RU_WEEKDAYS[date.getDay()]}`);
+    if (schedKey(date) === schedKey(schedToday)) b.classList.add('is-today');
+    if (schedKey(date) === schedKey(schedSelected)) b.classList.add('is-sel');
+    if (schedCountOn(date)) {
       const dot = document.createElement('span'); dot.className = 'dot'; b.appendChild(dot);
     }
     b.onclick = () => { schedSelected = date; renderToday(); };
@@ -2112,29 +2266,28 @@ function renderTodayCal(){
   }
 }
 
-function renderTodayRail(){
+function renderTodayRail() {
   const wrap = $('railWrap');
   if (!wrap) return;
   const ls = scheduleOn(schedSelected);
   const active = ls.filter(l => l.state !== 'cancelled');
 
-  $('railTitle').textContent =
-    schedKey(schedSelected) === schedKey(schedToday) ? 'Today’s schedule' : SCHED_DOW[schedSelected.getDay()] + ' schedule';
+  $('railTitle').textContent = schedKey(schedSelected) === schedKey(schedToday)
+    ? 'Расписание на сегодня'
+    : `Расписание: ${RU_WEEKDAYS[schedSelected.getDay()]}, ${schedSelected.getDate()} ${RU_MONTHS_GEN[schedSelected.getMonth()]}`;
 
   const done = ls.filter(l => l.state === 'done').length;
-  $('fill').style.width = active.length ? `${done/active.length*100}%` : '0%';
-  $('progressLabel').textContent =
-    active.length ? `${done} of ${active.length} taught` : '—';
+  $('fill').style.width = active.length ? `${done / active.length * 100}%` : '0%';
+  $('progressLabel').textContent = active.length ? `Проведено ${done} из ${active.length}` : '—';
 
-  if(!ls.length){
+  if (!ls.length) {
     $('railRange').textContent = '';
-    wrap.innerHTML = `<div class="empty"><b>No lessons on this day.</b>
-      Free from morning to night — add a lesson to fill it.</div>`;
+    wrap.innerHTML = `<div class="empty" style="border-top:0"><b>В этот день уроков нет.</b>Добавьте урок, чтобы заполнить день.</div>`;
     return;
   }
 
   const first = Math.floor(Math.min(...ls.map(l => schedMins(l.start))) / 60) * 60;
-  const last  = Math.ceil(Math.max(...ls.map(l => schedMins(l.start) + l.len)) / 60) * 60;
+  const last = Math.ceil(Math.max(...ls.map(l => schedMins(l.start) + l.len)) / 60) * 60;
   $('railRange').textContent = `${schedHhmm(first)} – ${schedHhmm(last)}`;
 
   const H = 72, span = (last - first) / 60;
@@ -2144,7 +2297,7 @@ function renderTodayRail(){
   rail.className = 'rail';
   rail.style.height = span * H + 'px';
 
-  for(let h = first; h <= last; h += 60){
+  for (let h = first; h <= last; h += 60) {
     const lbl = document.createElement('span');
     lbl.className = 'rail-hour'; lbl.style.top = y(h) + 'px'; lbl.textContent = schedHhmm(h);
     rail.appendChild(lbl);
@@ -2156,7 +2309,7 @@ function renderTodayRail(){
   let cursor = first;
   active.forEach(l => {
     const s = schedMins(l.start);
-    if(s - cursor >= 30) rail.appendChild(schedGapBlock(cursor, s, y, H));
+    if (s - cursor >= 30) rail.appendChild(schedGapBlock(cursor, s, y, H));
     cursor = Math.max(cursor, s + l.len);
   });
 
@@ -2164,29 +2317,26 @@ function renderTodayRail(){
     const s = schedMins(l.start);
     const el = document.createElement('div');
     el.className = 'block lesson' + (l.state === 'done' ? ' is-done' : l.state === 'cancelled' ? ' is-off' : '');
-    if(l.len <= 45) el.classList.add('tight');
+    if (l.len <= 45) el.classList.add('tight');
     el.style.top = y(s) + 'px';
     el.style.height = (l.len / 60 * H - 4) + 'px';
 
     el.innerHTML = `
       <div class="l-body">
         <div class="l-name">${escapeHtml(l.student)}</div>
-        <div class="l-meta">${escapeHtml(l.subject)} · ${escapeHtml(l.level)} · ${l.len} min</div>
+        <div class="l-meta">${SUBJECT_RU[l.subject] || escapeHtml(l.subject)} · ${escapeHtml(l.level)} · ${l.len} мин</div>
       </div>
       <span class="l-time">${l.start}–${schedHhmm(s + l.len)}</span>`;
 
     const acts = document.createElement('div');
     acts.className = 'l-actions';
-    if(l.state !== 'cancelled'){
+    if (l.state !== 'cancelled') {
       const mark = document.createElement('button');
       mark.className = 'chip' + (l.state === 'done' ? ' done' : '');
-      mark.textContent = l.state === 'done' ? 'Taught' : 'Mark taught';
+      mark.textContent = l.state === 'done' ? 'Проведён' : 'Отметить';
       mark.onclick = e => {
         e.stopPropagation();
-        const src = app.state.schedule.find(x => x.id === l.id);
-        const k = schedKey(schedSelected);
-        if(src.status[k] === 'done') delete src.status[k]; else src.status[k] = 'done';
-        saveState(); renderToday();
+        toggleLessonDone(l.id, schedSelected);
       };
       acts.appendChild(mark);
     }
@@ -2199,35 +2349,34 @@ function renderTodayRail(){
   wrap.appendChild(rail);
 }
 
-function schedGapBlock(from, to, y, H){
+function schedGapBlock(from, to, y, H) {
   const g = document.createElement('div');
   g.className = 'block gap';
-  if(to - from <= 45) g.classList.add('tight');
+  if (to - from <= 45) g.classList.add('tight');
   g.style.top = y(from) + 'px';
   g.style.height = ((to - from) / 60 * H - 4) + 'px';
-  g.innerHTML = `<span class="gap-label">${schedDur(to - from)} free · ${schedHhmm(from)}</span>`;
+  g.innerHTML = `<span class="gap-label">${schedDur(to - from)} свободно · ${schedHhmm(from)}</span>`;
   const b = document.createElement('button');
-  b.className = 'chip'; b.textContent = 'Book';
+  b.className = 'chip'; b.textContent = 'Занять';
   b.onclick = e => { e.stopPropagation(); openScheduleSheet(null, schedHhmm(from), Math.min(to - from, 90)); };
   g.appendChild(b);
   return g;
 }
 
-function renderTodayHw(){
+function renderTodayHw() {
   const list = $('hwList');
   if (!list) return;
   const open = app.state.homework.filter(h => !h.done).length;
-  $('hwCount').textContent = open ? `${open} open` : 'all clear';
+  $('hwCount').textContent = open ? `Открыто: ${open}` : 'всё сделано';
   list.innerHTML = '';
 
-  if(!app.state.homework.length){
-    list.innerHTML = `<div class="empty" style="padding:22px 0"><b>Nothing to check.</b>
-      Homework you assign shows up here.</div>`;
+  if (!app.state.homework.length) {
+    list.innerHTML = `<div class="empty" style="border-top:0"><b>Проверять нечего.</b>Заданные на дом работы появятся здесь.</div>`;
     return;
   }
 
   [...app.state.homework]
-    .sort((a,b) => a.done - b.done || a.due.localeCompare(b.due))
+    .sort((a, b) => a.done - b.done || a.due.localeCompare(b.due))
     .forEach(h => {
       const row = document.createElement('div');
       row.className = 'hw-item' + (h.done ? ' is-done' : '');
@@ -2242,7 +2391,7 @@ function renderTodayHw(){
       body.className = 'hw-body';
       body.innerHTML = `
         <label class="hw-task" for="hw-${h.id}">${escapeHtml(h.task)}${
-          late ? '<span class="tag">overdue</span>' : dueToday ? '<span class="tag">due today</span>' : ''
+          late ? '<span class="tag">просрочено</span>' : dueToday ? '<span class="tag">сегодня</span>' : ''
         }</label>
         <div class="hw-who">${escapeHtml(h.student)}</div>`;
 
@@ -2250,14 +2399,14 @@ function renderTodayHw(){
     });
 }
 
-function schedBuildDayPicker(){
+function schedBuildDayPicker() {
   const box = $('fDays');
   if (!box) return;
   box.innerHTML = '';
-  SCHED_DOW1.forEach((d,i) => {
+  SCHED_DOW_ORDER.forEach(i => {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = d;
-    b.setAttribute('aria-label', SCHED_DOW[i]);
+    b.type = 'button'; b.textContent = SCHED_DOW[i];
+    b.setAttribute('aria-label', RU_WEEKDAYS[i]);
     b.setAttribute('aria-pressed', schedDays.includes(i));
     b.onclick = () => {
       schedDays = schedDays.includes(i) ? schedDays.filter(x => x !== i) : [...schedDays, i];
@@ -2268,21 +2417,27 @@ function schedBuildDayPicker(){
   });
 }
 
-function schedPaintSubject(){
+function schedPaintSubject() {
   document.querySelectorAll('#fSubject button')
     .forEach(b => b.setAttribute('aria-pressed', b.dataset.v === schedSubject));
 }
 
-function openScheduleSheet(lesson = null, presetStart = null, presetLen = null){
+function openScheduleSheet(lesson = null, presetStart = null, presetLen = null) {
   schedEditing = lesson;
-  $('sheetTitle').textContent = lesson ? 'Edit lesson' : 'Add lesson';
-  $('saveBtn').textContent = lesson ? 'Save changes' : 'Save lesson';
+  $('sheetTitle').textContent = lesson ? 'Изменить урок' : 'Новый урок';
+  $('saveBtn').textContent = lesson ? 'Сохранить изменения' : 'Сохранить';
   $('fStudent').value = lesson ? lesson.student : '';
-  $('fLevel').value   = lesson ? lesson.level : '';
-  $('fStart').value   = lesson ? lesson.start : (presetStart || '09:00');
-  $('fLen').value     = lesson ? lesson.len : (presetLen || 60);
+  $('fLevel').value = lesson ? lesson.level : '';
+  $('fStart').value = lesson ? lesson.start : (presetStart || '16:00');
+  $('fLen').value = lesson ? lesson.len : (presetLen || 60);
+  if (![...$('fLen').options].some(o => o.value === $('fLen').value)) {
+    const opt = new Option(`${$('fLen').value || 60} минут`, $('fLen').value || 60);
+    $('fLen').add(opt); $('fLen').value = opt.value;
+  }
   schedSubject = lesson ? lesson.subject : 'English';
-  schedDays    = lesson ? [...lesson.days] : [schedSelected.getDay()];
+  schedDays = lesson ? [...lesson.days] : [schedSelected.getDay()];
+  const dl = $('studentList');
+  if (dl) dl.innerHTML = app.state.students.map(s => `<option value="${escapeHtml(s.name)}"></option>`).join('');
   schedPaintSubject(); schedBuildDayPicker();
   $('fErr').hidden = true;
   $('overlay').hidden = false;
@@ -2290,14 +2445,281 @@ function openScheduleSheet(lesson = null, presetStart = null, presetLen = null){
 }
 const closeScheduleSheet = () => { $('overlay').hidden = true; schedEditing = null; };
 
-function renderToday(){
-  renderTodayHero();
+function setScheduleVisible(visible) {
+  const panel = $('schedulePanel'), btn = $('btnToggleSchedule');
+  if (!panel || !btn) return;
+  panel.hidden = !visible;
+  btn.setAttribute('aria-expanded', visible);
+  btn.textContent = visible ? 'Скрыть расписание' : 'Расписание';
+  if (visible) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function renderToday() {
+  renderHome();
   renderTodayCal();
   renderTodayRail();
   renderTodayHw();
 }
 
-function bindTodayEvents(){
+// ── Focus session ───────────────────────────────────────────────────────────
+const FOCUS_WORK = 25 * 60;
+const FOCUS_BREAK = 5 * 60;
+const FOCUS_ROUNDS = 3;
+const FOCUS_UNLOCK_AT = 5;
+const FOCUS_TASKS = [
+  ['warm', 'Warm-up', '5 вопросов про выходные'],
+  ['read', 'Текст для чтения', 'B1, 280 слов, источник указан'],
+  ['listen', 'Аудирование', 'Озвучить диалог на два голоса'],
+  ['key', 'Ключ ответов', 'Отдельно от листа ученика'],
+  ['module', 'Модуль после урока', 'Эссе и запись голоса, по желанию']
+];
+const FOCUS_TRACKS = { night: 'Дождь над городом', dusk: 'Тёплый вечер' };
+
+const focus = { open: false, phase: 'work', round: 1, done: 0, running: false, remaining: FOCUS_WORK, endTs: 0, timer: null, opener: null };
+const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function focusPrefs() {
+  const f = app.state.focus;
+  if (f.day !== schedKey(schedToday)) { f.day = schedKey(schedToday); f.checked = {}; }
+  return f;
+}
+
+const fmtClock = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+const focusTotal = () => focus.phase === 'work' ? FOCUS_WORK : FOCUS_BREAK;
+
+function renderFocusMeta() {
+  const f = focusPrefs();
+  const next = nextLessonToday();
+  $('fTitle').textContent = next
+    ? `Подготовка урока · ${next.student}, ${next.level}, ${next.start}`
+    : 'Подготовка урока';
+
+  $('fCounter').textContent = f.sessions >= FOCUS_UNLOCK_AT
+    ? `Пять сессий пройдено — сцена «Домик у озера» скоро откроется`
+    : `Сессия ${f.sessions + 1} из ${FOCUS_UNLOCK_AT} до сцены «Домик у озера»`;
+
+  const tasks = $('fTasks');
+  tasks.innerHTML = '';
+  FOCUS_TASKS.forEach(([id, title, sub]) => {
+    const label = document.createElement('label');
+    label.className = 'task' + (f.checked[id] ? ' done' : '');
+    label.innerHTML = `<input type="checkbox" ${f.checked[id] ? 'checked' : ''}><span><b>${title}</b><em>${sub}</em></span>`;
+    label.querySelector('input').onchange = e => {
+      f.checked[id] = e.target.checked;
+      saveState();
+      renderFocusMeta();
+    };
+    tasks.appendChild(label);
+  });
+  const left = FOCUS_TASKS.filter(([id]) => !f.checked[id]).length;
+  $('fLeft').textContent = `${left}/${FOCUS_TASKS.length}`;
+}
+
+function renderFocusTimer() {
+  $('fTime').textContent = fmtClock(focus.remaining);
+  const total = focusTotal();
+  const on = Math.round((total - focus.remaining) / total * 25);
+  const segs = $('fSegs');
+  if (!segs.children.length) segs.innerHTML = '<i></i>'.repeat(25);
+  [...segs.children].forEach((el, i) => el.classList.toggle('on', i < on));
+  $('fPhase').textContent = focus.phase === 'work'
+    ? `Помидор ${focus.round} из ${FOCUS_ROUNDS} · потом перерыв ${FOCUS_BREAK / 60} минут`
+    : `Перерыв · потом помидор ${Math.min(focus.round + 1, FOCUS_ROUNDS)} из ${FOCUS_ROUNDS}`;
+  $('fToggle').textContent = focus.running ? 'Пауза' : (focus.remaining === total ? 'Начать' : 'Продолжить');
+  document.title = focus.open && focus.running ? `${fmtClock(focus.remaining)} · Фокус` : 'TeacherSupport';
+}
+
+function focusTick() {
+  focus.remaining = Math.max(0, Math.ceil((focus.endTs - Date.now()) / 1000));
+  if (focus.remaining > 0) { renderFocusTimer(); return; }
+  if (focus.phase === 'work') {
+    const f = focusPrefs();
+    f.sessions += 1;
+    focus.done += 1;
+    saveState();
+    renderFocusMeta();
+    if (focus.round >= FOCUS_ROUNDS) {
+      stopFocusTimer();
+      focus.remaining = 0;
+      renderFocusTimer();
+      $('fPhase').textContent = 'Все помидоры пройдены — отличная подготовка!';
+      $('fToggle').textContent = 'Заново';
+      return;
+    }
+    focus.phase = 'break';
+    focus.remaining = FOCUS_BREAK;
+  } else {
+    focus.phase = 'work';
+    focus.round += 1;
+    focus.remaining = FOCUS_WORK;
+  }
+  focus.endTs = Date.now() + focus.remaining * 1000;
+  renderFocusTimer();
+}
+
+function startFocusTimer() {
+  if (focus.remaining <= 0) { focus.phase = 'work'; focus.round = 1; focus.remaining = FOCUS_WORK; }
+  focus.endTs = Date.now() + focus.remaining * 1000;
+  focus.running = true;
+  clearInterval(focus.timer);
+  focus.timer = setInterval(focusTick, 250);
+  renderFocusTimer();
+}
+
+function stopFocusTimer() {
+  focus.running = false;
+  clearInterval(focus.timer);
+  focus.timer = null;
+}
+
+function resetFocusState() {
+  stopFocusTimer();
+  focus.phase = 'work'; focus.round = 1; focus.done = 0; focus.remaining = FOCUS_WORK;
+}
+
+// Ambience is generated with WebAudio (no third-party audio, no licensing).
+const ambience = { ctx: null, master: null, nodes: [], on: false };
+
+function ambienceBuild(scene) {
+  const ctx = ambience.ctx;
+  ambience.nodes.forEach(n => { try { n.stop ? n.stop() : n.disconnect(); } catch (e) { /* already stopped */ } });
+  ambience.nodes = [];
+
+  const len = ctx.sampleRate * 2;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; data[i] = last * 3.5; }
+  const noise = ctx.createBufferSource();
+  noise.buffer = buf; noise.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = scene === 'night' ? 'bandpass' : 'lowpass';
+  filter.frequency.value = scene === 'night' ? 1800 : 700;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = scene === 'night' ? 0.55 : 0.22;
+  noise.connect(filter); filter.connect(noiseGain); noiseGain.connect(ambience.master);
+  noise.start();
+  ambience.nodes.push(noise);
+
+  const chord = scene === 'night' ? [110, 164.81, 207.65, 246.94] : [130.81, 196, 246.94, 329.63];
+  chord.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = 0.045;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.07 + i * 0.03;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.025;
+    lfo.connect(lfoGain); lfoGain.connect(g.gain);
+    osc.connect(g); g.connect(ambience.master);
+    osc.start(); lfo.start();
+    ambience.nodes.push(osc, lfo);
+  });
+}
+
+function ambienceSetVolume() {
+  if (!ambience.master) return;
+  ambience.master.gain.value = (app.state.focus.volume / 100) * 0.6;
+}
+
+async function ambienceStart() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return;
+  if (!ambience.ctx) {
+    ambience.ctx = new AudioCtx();
+    ambience.master = ambience.ctx.createGain();
+    ambience.master.connect(ambience.ctx.destination);
+  }
+  if (ambience.ctx.state === 'suspended') await ambience.ctx.resume();
+  ambienceSetVolume();
+  ambienceBuild(app.state.focus.scene);
+  ambience.on = true;
+  renderAmbienceUi();
+}
+
+function ambienceStop() {
+  ambience.on = false;
+  if (ambience.ctx && ambience.ctx.state === 'running') ambience.ctx.suspend();
+  renderAmbienceUi();
+}
+
+function renderAmbienceUi() {
+  const f = app.state.focus;
+  $('fTrack').textContent = FOCUS_TRACKS[f.scene];
+  $('fTrackSub').textContent = ambience.on ? 'lo-fi · звуки сцены включены' : 'звук выключен';
+  const play = $('fPlay');
+  play.setAttribute('aria-label', ambience.on ? 'Выключить звук' : 'Включить звук');
+  play.innerHTML = ambience.on
+    ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg>'
+    : '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5l12 7-12 7z"/></svg>';
+}
+
+function setFocusScene(scene) {
+  const f = app.state.focus;
+  f.scene = scene;
+  saveState();
+  $('focus').classList.toggle('scene-dusk', scene === 'dusk');
+  document.querySelectorAll('#fScenes [data-scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scene === scene));
+  if (ambience.on) ambienceBuild(scene);
+  renderAmbienceUi();
+}
+
+function openFocus() {
+  const f = focusPrefs();
+  focus.opener = document.activeElement;
+  resetFocusState();
+  $('focus').hidden = false;
+  document.body.classList.add('no-scroll');
+  const shell = document.querySelector('.shell');
+  if (shell) shell.inert = true;
+  $('fVol').value = f.volume;
+  setFocusScene(f.scene);
+  renderFocusMeta();
+  renderFocusTimer();
+  if (!reducedMotion()) ambienceStart().catch(() => renderAmbienceUi());
+  else renderAmbienceUi();
+  focus.open = true;
+  $('fToggle').focus();
+}
+
+function closeFocus(summary) {
+  const rounds = focus.done;
+  stopFocusTimer();
+  ambienceStop();
+  focus.open = false;
+  $('focus').hidden = true;
+  document.body.classList.remove('no-scroll');
+  const shell = document.querySelector('.shell');
+  if (shell) shell.inert = false;
+  document.title = 'TeacherSupport';
+  if (summary) {
+    showToast(rounds > 0
+      ? `Сессия завершена: ${rounds} ${ruPlural(rounds, 'помидор', 'помидора', 'помидоров')}. Всего сессий: ${app.state.focus.sessions}.`
+      : 'Сессия завершена.');
+  }
+  if (focus.opener && focus.opener.focus) focus.opener.focus();
+}
+
+function bindFocusEvents() {
+  const open = $('btnFocus');
+  if (open) open.onclick = openFocus;
+  $('fExit').onclick = () => closeFocus(false);
+  $('fFinish').onclick = () => closeFocus(true);
+  $('fToggle').onclick = () => {
+    if (focus.running) { stopFocusTimer(); renderFocusTimer(); }
+    else startFocusTimer();
+  };
+  $('fPlay').onclick = () => { if (ambience.on) ambienceStop(); else ambienceStart().catch(() => {}); };
+  $('fVol').oninput = e => {
+    app.state.focus.volume = +e.target.value;
+    ambienceSetVolume();
+  };
+  $('fVol').onchange = saveState;
+  document.querySelectorAll('#fScenes [data-scene]').forEach(b => { b.onclick = () => setFocusScene(b.dataset.scene); });
+}
+
+function bindTodayEvents() {
   const todayBtn = $('todayBtn');
   if (todayBtn) todayBtn.onclick = () => {
     schedSelected = new Date(schedToday);
@@ -2306,25 +2728,62 @@ function bindTodayEvents(){
   };
   const addBtn = $('addBtn');
   if (addBtn) addBtn.onclick = () => openScheduleSheet();
+  const toggle = $('btnToggleSchedule');
+  if (toggle) toggle.onclick = () => setScheduleVisible($('schedulePanel').hidden);
   const prevM = $('prevM');
-  if (prevM) prevM.onclick = () => { schedViewMonth.setMonth(schedViewMonth.getMonth()-1); renderTodayCal(); };
+  if (prevM) prevM.onclick = () => { schedViewMonth.setMonth(schedViewMonth.getMonth() - 1); renderTodayCal(); };
   const nextM = $('nextM');
-  if (nextM) nextM.onclick = () => { schedViewMonth.setMonth(schedViewMonth.getMonth()+1); renderTodayCal(); };
+  if (nextM) nextM.onclick = () => { schedViewMonth.setMonth(schedViewMonth.getMonth() + 1); renderTodayCal(); };
   document.querySelectorAll('#fSubject button').forEach(b => {
     b.onclick = () => { schedSubject = b.dataset.v; schedPaintSubject(); };
   });
   const cancelBtn = $('cancelBtn');
   if (cancelBtn) cancelBtn.onclick = closeScheduleSheet;
   const overlay = $('overlay');
-  if (overlay) overlay.onclick = e => { if(e.target === overlay) closeScheduleSheet(); };
+  if (overlay) overlay.onclick = e => { if (e.target === overlay) closeScheduleSheet(); };
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && overlay && !overlay.hidden) closeScheduleSheet();
+    if (e.key !== 'Escape') return;
+    if (focus.open) closeFocus(false);
+    else if (overlay && !overlay.hidden) closeScheduleSheet();
   });
+
+  const startBtn = $('btnStartLesson');
+  if (startBtn) startBtn.onclick = () => {
+    const next = nextLessonToday();
+    if (next) startLessonFor(next);
+    else showToast('На сегодня уроков больше нет. Добавьте урок кнопкой «+ Урок».');
+  };
+  const sendBtn = $('btnSendModule');
+  if (sendBtn) sendBtn.onclick = () => showToast('Отправка модулей ссылкой появится вместе с серверной частью.');
+
+  const rename = $('btnRename');
+  if (rename) rename.onclick = () => {
+    const next = prompt('Как вас зовут?', teacherName());
+    if (next === null) return;
+    app.state.teacher.name = next.trim() || 'Teacher';
+    saveState();
+    renderHome();
+  };
+
+  // Close the "Ещё" and profile menus after a choice; keep the profile menu
+  // open while a destructive button waits for its confirming second click.
+  document.addEventListener('click', e => {
+    const more = document.querySelector('details.more');
+    const profile = document.querySelector('details.profile');
+    if (more && more.open && (e.target.closest('.menu .tab') || !more.contains(e.target))) more.open = false;
+    if (profile && profile.open) {
+      const item = e.target.closest('.menu button');
+      if (item) setTimeout(() => { if (item.dataset.confirming !== '1') profile.open = false; }, 0);
+      else if (!profile.contains(e.target)) profile.open = false;
+    }
+  });
+
   const saveBtn = $('saveBtn');
   if (saveBtn) saveBtn.onclick = () => {
     const studentName = $('fStudent').value.trim();
-    if(!studentName){ $('fStudent').focus(); return; }
-    if(!schedDays.length){ $('fErr').hidden = false; return; }
+    if (!studentName) { $('fStudent').focus(); return; }
+    if (!schedDays.length) { $('fErr').textContent = 'Выберите хотя бы один день недели.'; $('fErr').hidden = false; return; }
+    if (!$('fStart').value) { $('fErr').textContent = 'Укажите время начала.'; $('fErr').hidden = false; return; }
 
     let student = app.state.students.find(s => s.name.trim().toLowerCase() === studentName.toLowerCase());
     if (!student) {
@@ -2349,13 +2808,15 @@ function bindTodayEvents(){
       days: [...schedDays].sort()
     };
 
-    if(schedEditing){
+    if (schedEditing) {
       Object.assign(app.state.schedule.find(l => l.id === schedEditing.id), payload);
     } else {
-      app.state.schedule.push({ id: uid('sched'), ...payload, from: schedKey(schedSelected), status:{} });
+      app.state.schedule.push({ id: uid('sched'), ...payload, from: schedKey(schedSelected), status: {} });
     }
     saveState(); closeScheduleSheet(); renderToday(); renderStudentList(); updateMetrics();
   };
+
+  bindFocusEvents();
 }
 
 window.addEventListener('DOMContentLoaded', init);

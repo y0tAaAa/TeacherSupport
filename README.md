@@ -4,15 +4,18 @@ An AI-assisted workspace for private tutors and teachers: plan your day, generat
 
 ## Features
 
-- **Today** — the landing screen: a month calendar, a day rail that shows each lesson as a block on a timeline (with free windows between lessons you can book), a homework checklist, a progress bar for the day, and a cat mascot that reacts to your progress and teaching streak
-- **Recurring schedule** — add a lesson once and pick the weekdays it repeats on; mark individual occurrences as taught
+The app shell (header, Today screen, modules, focus session, add-lesson sheet) is in Russian and follows the "Chill-режим" mockup: a light, minimal main screen with a pixel-art look only inside the optional focus session. The working panels (students, lesson builder, history, analytics, chat, model) are still in English; full localization is a next step.
+
+- **Today** — greeting by time of day, a mascot hint, and four actions: **create a lesson**, **start the next lesson** (opens the lesson builder for the student and generates the plan), **send a module** (placeholder, "soon") and **focus session**. Below: today's lessons with *Start / Prepare / Open* and a "mark taught" toggle, and the **modules awaiting review** card
+- **Schedule** — a collapsed section under "Сегодня" with a month calendar, a day rail with free windows you can book, and a homework checklist. Lessons repeat on chosen weekdays; individual occurrences can be marked taught. This is an interim stand-in: interviewees asked for Google/Apple Calendar sync instead of an own calendar (FR-55)
+- **Modules** — a review queue for self-checking tasks sent after a lesson. For now it holds demo data and a manual "reviewed" toggle; student delivery needs a backend
+- **Focus session** — an optional full-screen lesson-prep screen: 25/5-minute Pomodoro timer (three rounds), a five-item prep checklist saved per day, a lo-fi ambience generated in the browser (WebAudio, no third-party audio; stays off when the system asks for reduced motion), and a night or dusk pixel scene. Each completed work round counts toward the locked "Домик у озера" scene, which has no artwork yet. There are no streaks, penalties or reminders by design
 - **Student profiles** — notes, subject focus, and a custom pre/post checklist template per student (visual editor or raw JSON)
 - **Lesson builder** — generate a lesson plan from subject, topic, level, duration, language (English or Slovak), and teacher notes; fill in the pre/post checklists and save the session
 - **Readiness-aware adaptation** — the pre-checklist is collapsed into one of `below` / `ready` / `above` / `unknown` (matched by question text, so renaming or removing default items degrades to `unknown` instead of guessing), and the post-checklist drives the next-session hook
 - **History and analytics** — saved sessions with checklist interpretation, risk flags, and score trends per student
 - **AI chat** — ask the assistant about the current student; falls back to canned answers in mock mode
 - **Model integration** — works in mock mode out of the box; plugs into any OpenAI-compatible backend for real generation
-
 ## The methodology
 
 The model does not choose a teaching approach. [`REAL_MODEL_PROMPT.md`](REAL_MODEL_PROMPT.md) is the single source of truth for it and is loaded at runtime by both the app and the dataset generator, so the production prompt and the training data can never drift apart. In short:
@@ -96,21 +99,33 @@ Expect roughly 25–90% of raw generations to survive depending on the task. The
 ## Project structure
 
 ```
-index.html                 — app shell: tab bar, Today view, all panels
-styles.css                 — comic-style skin for the non-Today panels (scoped under .legacy)
-app.js                     — all app logic: state, schedule, lesson builder, model calls
+index.html                 — app shell: header, Today, modules, focus session, add-lesson sheet, shell styles and the pixel-scene sprites
+styles.css                 — light skin for the working panels (scoped under .legacy)
+app.js                     — all app logic: state, schedule, modules, focus session, lesson builder, model calls
 REAL_MODEL_PROMPT.md       — the fixed teaching methodology and production system prompt
+REQUIREMENTS.md            — requirements from the teacher interviews (v5) with implementation status and legal limits
 dataset_generator.py       — synthetic training-data generator with validator
 local_test_host.py         — static server plus mock /v1/chat/completions endpoint
 tools/static_server.ps1    — static-only server for machines without Python
 datasets/                  — generated .jsonl output (git-ignored)
 .claude/launch.json        — preview server configurations
 BusinessModelCanvas.md, Competitive_Analysis_and_Market_Research.md,
-PRESENTATION_8MIN.md, teachersupport_v2.html,
+PRESENTATION_8MIN.md       — business and pitch material (hypotheses from four interviews; no market figures)
+teachersupport_v2.html,
 TeacherSupport_Business_Model_MVP_Doplnene.pdf
-                           — business and pitch material (reference only)
+                           — older reference material
 ```
 
+## Requirements and constraints
+
+[`REQUIREMENTS.md`](REQUIREMENTS.md) lists every requirement from the four teacher interviews (FR-1…FR-63, NFR-1…NFR-23, anti-requirements AR-1…AR-8), what is implemented, what the respondents rejected, and the open questions. Treat all of it as hypotheses. Rules that shape the code:
+
+- no streaks, penalties or constant reminders (NFR-19, NFR-20, FR-62)
+- the main screen stays light and minimal; the pixel style lives only in the focus session (NFR-3, FR-61)
+- AI gives a preliminary assessment and the teacher decides; the AI must not infer emotions from voice or video (EU AI Act, Art. 5), and students must be told they interact with AI (Art. 50)
+- student data stays in the browser or in the EU (GDPR); parental consent applies to children under 16
+
+This is a review of public sources, not legal advice.
 ## Roadmap
 
 ### Validate the core idea with real teachers
@@ -122,11 +137,16 @@ Generate Duolingo-style interactive HTML for each lesson, split along the existi
 ### Custom education model
 Fine-tune a small open model (Qwen-class, QLoRA on free GPU tiers) on the validated dataset so the methodology is learned rather than prompted, and the model can run locally.
 
+### Backend and student side
+Module sending by link, the student's module screens from the mockup, first-attempt-only review, storage with backups (everything is in browser localStorage today, so clearing site data loses it), and Google Calendar sync to replace the own schedule. See REQUIREMENTS.md (FR-59, FR-60, FR-55, NFR-7).
+
+### Localization and design
+Translate the working panels (Russian, Slovak, English), measure text contrast in the focus session (NFR-21), and draw the missing scene.
+
 ### Other ideas
 - Student progress reports (PDF export)
 - Cancelling a single lesson occurrence (the data model and styling already support a cancelled state; the UI does not expose it yet)
 - Linking a day-rail lesson to its generated lesson plan and checklist session
-- Spaced-repetition reminders based on session history
 
 ## Background
 
