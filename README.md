@@ -32,7 +32,7 @@ Thresholds marked `CALIBRATE` in that file are engineering guesses meant to be t
 - Vanilla HTML / CSS / JavaScript — no dependencies, no build step
 - `localStorage` for all app data and model settings — works fully offline
 - OpenAI-compatible chat completions API for real model mode
-- Python standard library only for the local test host and dataset generator
+- Python standard library only for the local test host, the LLM harness and the dataset generator
 
 ## Getting started
 
@@ -76,6 +76,16 @@ Switch to **Real** (or **Test**) mode in **Model setup**, then enter the API bas
 
 The API key is kept in memory for the session only and is never written to `localStorage`.
 
+## LLM harness
+
+**Harness (server)** mode routes every model call through `local_test_host.py`: the model is chosen per task in `harness.config.json` (Scaleway serverless in Paris for GDPR, Hugging Face, or the local mock), the API key stays on the server, token budgets apply per teacher and per school, and each generation plus the teacher's edited plan is logged as JSONL ready for evaluation and fine-tuning. A real-task eval set lives in `evals/`. See [`HARNESS.md`](HARNESS.md).
+
+```bash
+python local_test_host.py              # mock model, no key
+python -m harness.eval run             # score the configured model on evals/tasks.jsonl
+python -m harness.export               # logs -> datasets/sft_*.jsonl, preference_*.jsonl
+```
+
 ## Generating training data
 
 `dataset_generator.py` produces synthetic fine-tuning data that encodes the same methodology the app uses:
@@ -105,6 +115,10 @@ app.js                     — all app logic: state, schedule, modules, focus se
 REAL_MODEL_PROMPT.md       — the fixed teaching methodology and production system prompt
 REQUIREMENTS.md            — requirements from the teacher interviews (v5) with implementation status and legal limits
 dataset_generator.py       — synthetic training-data generator with validator
+harness/                   — LLM harness: config, OpenAI-compatible client, logging, budgets, validators, eval runner, export
+harness.config.json        — model per task, providers, logging and token budgets
+HARNESS.md                 — how the harness works and how to switch models
+evals/                     — real-task eval set (tasks.jsonl) and its format
 local_test_host.py         — static server plus mock /v1/chat/completions endpoint
 tools/static_server.ps1    — static-only server for machines without Python
 datasets/                  — generated .jsonl output (git-ignored)
@@ -135,7 +149,7 @@ Everything above is infrastructure around one unproven hypothesis: that readines
 Generate Duolingo-style interactive HTML for each lesson, split along the existing methodology: R1–R4 become an in-class deck the teacher drives live, R5–R6 become self-checking homework. The model would produce only validated JSON content, which a fixed, tested renderer turns into a self-contained HTML file, so the interface can be as lively as you like without widening the model's chance to ship a wrong answer key. The plan is to start with one exercise type and one subject.
 
 ### Custom education model
-Fine-tune a small open model (Qwen-class, QLoRA on free GPU tiers) on the validated dataset so the methodology is learned rather than prompted, and the model can run locally.
+Postponed until the pilot has produced data and measurements. The harness logs model output and teacher corrections and `python -m harness.export` turns them into SFT and preference datasets; fine-tune (LoRA on a small open model) only if the eval set shows prompting cannot reach the required format, volume makes a small model cheaper, or a school requires on-premise hosting. See HARNESS.md.
 
 ### Backend and student side
 Module sending by link, the student's module screens from the mockup, first-attempt-only review, storage with backups (everything is in browser localStorage today, so clearing site data loses it), and Google Calendar sync to replace the own schedule. See REQUIREMENTS.md (FR-59, FR-60, FR-55, NFR-7).

@@ -1,0 +1,51 @@
+{
+  "_comment": "Model choice lives here, not in code. To switch a task to another model or provider, change its \"provider\" / \"model\" line. HARNESS_PROVIDER and HARNESS_MODEL env vars override every task (handy for evals). API keys are read from the env var named in api_key_env and never reach the browser.",
+  "providers": {
+    "scaleway": {
+      "base_url": "https://api.scaleway.ai/v1",
+      "api_key_env": "SCW_SECRET_KEY",
+      "note": "Serverless Generative APIs, Paris (fr-par) data centre: EU hosting for GDPR. Model ids: https://www.scaleway.com/en/docs/generative-apis/reference-content/supported-models"
+    },
+    "huggingface": {
+      "base_url": "https://router.huggingface.co/v1",
+      "api_key_env": "HF_TOKEN",
+      "note": "Development only: providers behind the router are not guaranteed to be in the EU."
+    },
+    "local-mock": {
+      "base_url": "http://127.0.0.1:8000/v1",
+      "api_key_env": null,
+      "note": "Fixed lesson JSON from local_test_host.py. Lets the whole pipeline run without a key."
+    }
+  },
+  "tasks": {
+    "lesson_plan": {
+      "provider": "local-mock",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "temperature": 0.2,
+      "max_tokens": 1800,
+      "json_output": true
+    },
+    "chat": {
+      "provider": "local-mock",
+      "model": "mistral-small-3.2-24b-instruct-2506",
+      "temperature": 0.5,
+      "max_tokens": 700,
+      "json_output": false
+    }
+  },
+  "logging": {
+    "dir": "data/harness",
+    "redact_names": true
+  },
+  "budgets": {
+    "enabled": true,
+    "default": {
+      "teacher_daily_tokens": 150000,
+      "teacher_monthly_tokens": 1500000,
+      "school_daily_tokens": 1000000,
+      "school_monthly_tokens": 10000000
+    },
+    "schools": {},
+    "teachers": {}
+  }
+}

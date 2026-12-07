@@ -271,19 +271,10 @@ def call_api(messages: list[dict], temperature: float = 0.3) -> str:
 # readiness state instead of admitting "unknown". These checks catch what
 # rewording the prompt can't guarantee; violators are rejected, not saved.
 
-_VALID_R_STEPS = {1, 2, 3, 4, 5, 6}
-_VALID_SECTIONS = set(range(1, 13))  # REAL_MODEL_PROMPT.md has §1-§12
-_MATH_FORBIDDEN_TOKENS = ("PPP", "ESA", "TBL")
-
-
-def _has_hallucinated_reference(text: str) -> str | None:
-    for match in re.finditer(r"\bR(\d+)\b", text):
-        if int(match.group(1)) not in _VALID_R_STEPS:
-            return f"references R{match.group(1)}, but only R1-R6 exist"
-    for match in re.finditer(r"§(\d+)", text):
-        if int(match.group(1)) not in _VALID_SECTIONS:
-            return f"references §{match.group(1)}, but only §1-§12 exist"
-    return None
+# The shared checks live in harness/validators.py so the generator, the live
+# harness and the eval runner reject the same things.
+from harness.validators import hallucinated_reference as _has_hallucinated_reference  # noqa: E402
+from harness.validators import math_borrows_english_staging  # noqa: E402
 
 
 def validate_lesson_output(output: dict, subject: str) -> str | None:
@@ -298,9 +289,9 @@ def validate_lesson_output(output: dict, subject: str) -> str | None:
         return reason
 
     if subject == "Math":
-        for token in _MATH_FORBIDDEN_TOKENS:
-            if re.search(rf"\b{token}\b", serialized):
-                return f"Math lesson borrows English staging model ({token}), violates §11"
+        reason = math_borrows_english_staging(serialized)
+        if reason:
+            return reason
 
     # build_lesson_input() never sends real pre-checklist answers, so per §1 the
     # readiness signal must always come back as "unknown" — anything else is a
