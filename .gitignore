@@ -16,3 +16,8 @@ __pycache__/
 # OS
 .DS_Store
 Thumbs.db
+
+# LLM harness: logs, budget counters, eval runs (may contain pilot data; never commit)
+data/
+evals/results/
+datasets/*.jsonl

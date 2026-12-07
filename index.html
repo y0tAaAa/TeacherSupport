@@ -560,7 +560,16 @@ svg.px{shape-rendering:crispEdges}
               <button class="primary" id="btnModelMock">Mock (recommended)</button>
               <button class="secondary" id="btnModelTest">Test (developers)</button>
               <button class="secondary" id="btnModelReal">Real (advanced)</button>
+              <button class="secondary" id="btnModelHarness">Harness (server)</button>
               <span class="muted" style="font-size:12px">Choose Mock for everyday use. Test/Real are for advanced setups.</span>
+            </div>
+            <div id="harnessSettings" style="display:none;margin-bottom:12px">
+              <div class="detail-box" id="harnessStatus" style="margin-bottom:12px"></div>
+              <label class="field" style="margin-bottom:12px">
+                <span>School ID (for the shared token budget, optional)</span>
+                <input id="harnessSchoolId" type="text" placeholder="e.g. school-bratislava-1">
+              </label>
+              <button class="secondary" id="btnSaveHarnessSettings">Save harness settings</button>
             </div>
             <div id="advancedModelSettings" style="display:none">
             <div class="grid-2" style="margin-bottom:12px">

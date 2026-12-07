@@ -5,6 +5,7 @@ const LESSON_LANGUAGE_KEY = 'TeacherSupportStudioStandalone_lessonLanguage';
 const MODEL_PROVIDER_KEY = 'TeacherSupportStudioStandalone_modelProvider';
 const MODEL_BASE_URL_KEY = 'TeacherSupportStudioStandalone_modelBaseUrl';
 const MODEL_API_KEY = 'TeacherSupportStudioStandalone_modelApiKey';
+const HARNESS_API_BASE = '/api/llm';
 const MAX_SESSIONS = 100;
 localStorage.removeItem(MODEL_API_KEY);
 
@@ -203,6 +204,9 @@ function defaultState() {
 function normalizeState(state) {
   state.version = 1;
   state.teacher = state.teacher || { name: 'Teacher', role: 'Tutor' };
+  // Stable pseudonymous ids for the harness logs and token budgets.
+  if (!state.teacher.id) state.teacher.id = uid('tch');
+  if (typeof state.teacher.schoolId !== 'string') state.teacher.schoolId = '';
   state.students = Array.isArray(state.students) ? state.students : [];
   state.lessons = Array.isArray(state.lessons) ? state.lessons : [];
   state.schedule = Array.isArray(state.schedule) ? state.schedule.map(item => ({
@@ -477,7 +481,9 @@ function updateMetrics() {
   if (elLessons) elLessons.textContent = String(lessons.length);
   if (elAvg) elAvg.textContent = `${avgScore}/10`;
   if (!elModel) return;
-  if (app.modelMode === 'real') {
+  if (app.modelMode === 'harness') {
+    $('metricModel').textContent = 'Harness';
+  } else if (app.modelMode === 'real') {
     $('metricModel').textContent = 'Real';
   } else if (app.modelMode === 'test') {
     $('metricModel').textContent = 'Test';
@@ -684,6 +690,12 @@ function updateModelUiFromState() {
   const mockBtn = document.getElementById('btnModelMock');
   const testBtn = document.getElementById('btnModelTest');
   const realBtn = document.getElementById('btnModelReal');
+  const harnessBtn = document.getElementById('btnModelHarness');
+  if (harnessBtn) harnessBtn.classList.toggle('tab-active', app.modelMode === 'harness');
+  const harnessBox = document.getElementById('harnessSettings');
+  if (harnessBox) harnessBox.style.display = app.modelMode === 'harness' ? '' : 'none';
+  const school = $('harnessSchoolId');
+  if (school) school.value = app.state.teacher.schoolId || '';
   if (mockBtn) mockBtn.classList.toggle('tab-active', app.modelMode === 'mock');
   if (testBtn) testBtn.classList.toggle('tab-active', app.modelMode === 'test');
   if (realBtn) realBtn.classList.toggle('tab-active', app.modelMode === 'real');
@@ -699,7 +711,7 @@ function toggleChecklistJsonVisibility() {
 }
 
 function setSimpleModelMode(mode) {
-  if (!['mock', 'test', 'real'].includes(mode)) return;
+  if (!['mock', 'test', 'real', 'harness'].includes(mode)) return;
   app.modelMode = mode;
   localStorage.setItem(MODEL_MODE_KEY, mode);
   updateModelUiFromState();
@@ -753,7 +765,96 @@ function applySubjectLessonCatalog(subject) {
   if (levelSelect && !levelSelect.value) levelSelect.value = config.levels[0];
 }
 
+// ── LLM harness client ─────────────────────────────────────────────────────
+// In harness mode the browser never talks to the model provider. It calls the
+// local server (local_test_host.py), which holds the API key, picks the model
+// from harness.config.json, enforces token budgets and logs every generation
+// and the teacher's correction as training data.
+function harnessHeaders() {
+  const teacher = app.state.teacher || {};
+  return {
+    'Content-Type': 'application/json',
+    'X-Teacher-Id': teacher.id || 'anonymous',
+    ...(teacher.schoolId ? { 'X-School-Id': teacher.schoolId } : {})
+  };
+}
+
+function knownPersonalNames() {
+  return [
+    ...app.state.students.map(s => s.name),
+    app.state.teacher?.name
+  ].filter(name => typeof name === 'string' && name.trim().length >= 2);
+}
+
+async function harnessPost(path, body) {
+  const response = await fetch(`${HARNESS_API_BASE}/${path}`, {
+    method: 'POST',
+    headers: harnessHeaders(),
+    body: JSON.stringify(body)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || `Harness request failed: ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function refreshHarnessStatus() {
+  const box = $('harnessStatus');
+  if (!box) return;
+  try {
+    const response = await fetch(`${HARNESS_API_BASE}/config`, { headers: harnessHeaders() });
+    if (!response.ok) throw new Error(`status ${response.status}`);
+    const info = await response.json();
+    const tasks = Object.entries(info.tasks || {}).map(([task, t]) =>
+      `<div class="detail-line">${escapeHtml(task)}: <strong>${escapeHtml(t.provider)}/${escapeHtml(t.model)}</strong>${t.has_key ? '' : ' — API key missing on the server'}</div>`
+    ).join('');
+    const usage = info.usage?.teacher;
+    const usageLine = usage
+      ? `<div class="detail-line">Tokens today: ${usage.daily.used}${usage.daily.limit ? ' / ' + usage.daily.limit : ''} · this month: ${usage.monthly.used}${usage.monthly.limit ? ' / ' + usage.monthly.limit : ''}</div>`
+      : '';
+    box.innerHTML = tasks + `<div class="detail-line">Prompt version: ${escapeHtml(info.prompt_version || '—')}</div>` + usageLine;
+  } catch (error) {
+    box.innerHTML = '<div class="detail-line">Harness server not reachable. Start it with <code>python local_test_host.py</code> and open the app from it.</div>';
+  }
+}
+
+function saveHarnessSettings() {
+  app.state.teacher.schoolId = ($('harnessSchoolId')?.value || '').trim();
+  saveState();
+  refreshHarnessStatus();
+  setValidationMessage('Harness settings saved.', 'ok');
+}
+
+async function sendHarnessFeedback(session) {
+  if (!session.generationId) return;
+  try {
+    await harnessPost('feedback', {
+      generation_id: session.generationId,
+      final_output: {
+        blocks: session.plan.map(step => ({ title: step.title, minutes: step.minutes, description: step.description }))
+      },
+      signals: {
+        sessionScore: session.sessionScore,
+        preAnswers: session.preAnswers,
+        postAnswers: session.postAnswers,
+        blockDifficulty: session.plan.map(step => step.emotion)
+      },
+      redact: knownPersonalNames()
+    });
+  } catch (error) {
+    console.warn('Could not send the correction to the harness', error);
+  }
+}
+
 async function requestLessonFromModel(input, student) {
+  if (app.modelMode === 'harness') {
+    const result = await harnessPost('generate', { task: 'lesson_plan', input: buildModelContext(input, student) });
+    app.currentGenerationId = result.generation_id;
+    return result.output || null;
+  }
   const endpoint = resolveModelEndpoint();
   if (!endpoint) return null;
 
@@ -844,7 +945,8 @@ async function generateLessonPlan() {
   const student = activeStudent();
   applySubjectTheme(input.subject);
 
-  if (app.modelMode === 'test' || app.modelMode === 'real') {
+  app.currentGenerationId = null;
+  if (app.modelMode === 'test' || app.modelMode === 'real' || app.modelMode === 'harness') {
     try {
       const output = await requestLessonFromModel(input, student);
       if (output) {
@@ -854,7 +956,9 @@ async function generateLessonPlan() {
       }
     } catch (error) {
       console.warn('Model generation failed, falling back to templates', error);
-      setValidationMessage('Model request failed, falling back to local templates.', 'error');
+      app.currentGenerationId = null;
+      const reason = error.status === 429 ? 'Token budget exhausted' : 'Model request failed';
+      setValidationMessage(`${reason}, falling back to local templates.`, 'error');
     }
   }
 
@@ -1277,6 +1381,7 @@ function saveLesson() {
     sessionScore: insights.sessionScore,
     modelMode: app.modelMode,
     modelPreset: app.modelPreset,
+    generationId: app.currentGenerationId || null,
     checklistInterpretation: insights.checklistInterpretation,
     adaptation: insights.adaptation,
     riskFlags: insights.riskFlags,
@@ -1285,6 +1390,10 @@ function saveLesson() {
 
   app.state.lessons.unshift(session);
   app.state.lessons = app.state.lessons.slice(0, MAX_SESSIONS);
+  // The plan the teacher saved (after editing the timeline) is the correction
+  // of the model output: the most valuable training signal we get.
+  sendHarnessFeedback(session);
+  app.currentGenerationId = null;
   app.activeLessonId = session.id;
   saveState();
   renderHistory();
@@ -1484,6 +1593,7 @@ function printPlan() {
 function toggleModelMode(mode) {
   app.modelMode = mode;
   localStorage.setItem(MODEL_MODE_KEY, mode);
+  if (mode === 'harness') refreshHarnessStatus();
   if (mode === 'test' && !app.modelBaseUrl) {
     app.modelBaseUrl = 'http://127.0.0.1:8000/v1/chat/completions';
     localStorage.setItem(MODEL_BASE_URL_KEY, app.modelBaseUrl);
@@ -1492,7 +1602,9 @@ function toggleModelMode(mode) {
   }
   updateMetrics();
   const preset = modelPresetCatalog[app.modelPreset] || modelPresetCatalog['qwen2.5-3b-instruct'];
-  $('modelNotes').innerHTML = mode === 'real'
+  $('modelNotes').innerHTML = mode === 'harness'
+    ? '<div class="detail-line">Harness mode: the server picks the model from harness.config.json, keeps the API key, enforces token budgets and logs each plan and your edits for later evaluation and fine-tuning.</div><div class="detail-line">Student and teacher names are replaced with placeholders before anything is sent or logged.</div>'
+    : mode === 'real'
     ? '<div class="detail-line">Real mode enabled. The app will call your backend API and expect JSON lesson plans.</div><div class="detail-line">Use the prompt on this tab as the system prompt.</div>'
     : mode === 'test'
       ? `<div class="detail-line">Test mode is active with <strong>${escapeHtml(preset.label)}</strong>.</div><div class="detail-line">${escapeHtml(preset.note)}</div>`
@@ -1708,6 +1820,10 @@ function bindEvents() {
   if (btnModelMock) btnModelMock.addEventListener('click', () => setSimpleModelMode('mock'));
   if (btnModelTest) btnModelTest.addEventListener('click', () => setSimpleModelMode('test'));
   if (btnModelReal) btnModelReal.addEventListener('click', () => setSimpleModelMode('real'));
+  const btnModelHarness = document.getElementById('btnModelHarness');
+  if (btnModelHarness) btnModelHarness.addEventListener('click', () => setSimpleModelMode('harness'));
+  const btnSaveHarness = document.getElementById('btnSaveHarnessSettings');
+  if (btnSaveHarness) btnSaveHarness.addEventListener('click', saveHarnessSettings);
   const btnUseHuggingFace = document.getElementById('btnUseHuggingFace');
   if (btnUseHuggingFace) btnUseHuggingFace.addEventListener('click', useHuggingFace);
 
@@ -1915,6 +2031,14 @@ function chatMockResponse(text) {
 }
 
 async function requestChatFromModel(messages) {
+  if (app.modelMode === 'harness') {
+    const result = await harnessPost('generate', {
+      task: 'chat',
+      messages: [{ role: 'system', content: chatSystemPrompt }, ...messages],
+      redact: knownPersonalNames()
+    });
+    return result.content || null;
+  }
   const endpoint = resolveModelEndpoint();
   if (!endpoint) return null;
   const body = {
@@ -1981,7 +2105,7 @@ async function sendChatMessage() {
 
   try {
     let reply;
-    if (app.modelMode === 'test' || app.modelMode === 'real') {
+    if (app.modelMode === 'test' || app.modelMode === 'real' || app.modelMode === 'harness') {
       reply = await requestChatFromModel(app.chatHistory);
     }
     if (!reply) reply = chatMockResponse(text);

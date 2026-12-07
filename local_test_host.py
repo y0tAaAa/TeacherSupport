@@ -3,11 +3,17 @@ from __future__ import annotations
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
+
+from harness.service import Harness, HarnessError
 
 ROOT = Path(__file__).resolve().parent
 STATIC_ROOT = ROOT
 DEFAULT_PORT = 8000
+# Data the harness writes (logs, budget counters) must never be served as static files.
+PRIVATE_DIRS = ("data", "evals", ".git")
+
+HARNESS = Harness()
 
 
 class TestHostHandler(BaseHTTPRequestHandler):
@@ -61,7 +67,7 @@ class TestHostHandler(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Teacher-Id, X-School-Id")
         self.end_headers()
 
     def do_GET(self) -> None:
@@ -70,8 +76,14 @@ class TestHostHandler(BaseHTTPRequestHandler):
             return self._send_json(200, {"ok": True, "service": "TeacherSupport test host"})
         if parsed.path == "/":
             return self._serve_file(STATIC_ROOT / "index.html")
-        if parsed.path.startswith("/v1/"):
+        if parsed.path == "/api/llm/config":
+            query = parse_qs(parsed.query)
+            teacher_id, school_id = self._identity()
+            return self._send_json(200, HARNESS.describe(teacher_id or query.get("teacher", [""])[0], school_id))
+        if parsed.path.startswith("/v1/") or parsed.path.startswith("/api/"):
             return self.send_error(405, "Method Not Allowed")
+        if parsed.path.lstrip("/").split("/", 1)[0] in PRIVATE_DIRS:
+            return self.send_error(403, "Forbidden")
 
         target = (STATIC_ROOT / parsed.path.lstrip("/")).resolve()
         if not str(target).startswith(str(STATIC_ROOT.resolve())):
@@ -84,7 +96,34 @@ class TestHostHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/v1/chat/completions":
             return self.handle_chat_completions()
+        if parsed.path in ("/api/llm/generate", "/api/llm/feedback"):
+            return self.handle_harness(parsed.path.rsplit("/", 1)[-1])
         return self.send_error(404, "Not Found")
+
+    def _identity(self) -> tuple[str, str | None]:
+        # No auth yet: the browser says who it is. Fine for a pilot on a trusted
+        # machine; put real authentication in front of this before going public.
+        teacher_id = (self.headers.get("X-Teacher-Id") or "").strip()[:80]
+        school_id = (self.headers.get("X-School-Id") or "").strip()[:80] or None
+        return teacher_id, school_id
+
+    def handle_harness(self, action: str) -> None:
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        try:
+            request = json.loads(self.rfile.read(length).decode("utf-8") if length else "{}")
+        except json.JSONDecodeError:
+            return self._send_json(400, {"error": "body is not JSON"})
+        teacher_id, school_id = self._identity()
+        if not teacher_id:
+            return self._send_json(400, {"error": "X-Teacher-Id header is required"})
+        try:
+            if action == "generate":
+                result = HARNESS.generate(request, teacher_id, school_id)
+            else:
+                result = HARNESS.feedback(request, teacher_id, school_id)
+        except HarnessError as exc:
+            return self._send_json(exc.status, {"error": str(exc), **exc.extra})
+        return self._send_json(200, result)
 
     def handle_chat_completions(self) -> None:
         length = int(self.headers.get("Content-Length", "0") or "0")
@@ -166,8 +205,13 @@ def main() -> None:
     port = DEFAULT_PORT
     server = ThreadingHTTPServer(("127.0.0.1", port), TestHostHandler)
     print(f"TeacherSupport local test host running at http://127.0.0.1:{port}")
-    print("Static app: http://127.0.0.1:{port}/")
+    print(f"Static app: http://127.0.0.1:{port}/")
     print("Mock model endpoint: /v1/chat/completions")
+    print("Harness: /api/llm/generate, /api/llm/feedback, /api/llm/config")
+    for task, info in HARNESS.describe()["tasks"].items():
+        key_note = "" if info["has_key"] else "  (API key env var not set!)"
+        print(f"  {task}: {info['provider']}/{info['model']}{key_note}")
+    print(f"  logs: {HARNESS.log_dir}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
